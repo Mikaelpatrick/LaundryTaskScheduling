@@ -1402,7 +1402,8 @@
 
     receiptBody.innerHTML = `
       <div class="receipt-center">
-        <strong>WASH 'N' DRY LAUNDRY SERVICES</strong><br/>
+        <img src="logo.webp?v=9" alt="wash 'n dry" class="receipt-logo" />
+        <strong>wash 'n dry LAUNDRY SERVICES</strong><br/>
         <span>Official Claim Stub &amp; Receipt</span>
       </div>
       <div class="receipt-line"></div>
@@ -1429,7 +1430,7 @@
       <div class="receipt-row"><span>Payment Status:</span><strong>${order.isPaid ? "PAID" : "UNPAID"}</strong></div>
       <div class="receipt-line"></div>
       <div class="receipt-center" style="font-size:0.75rem;">
-        Thank you for trusting Wash 'N' Dry!<br/>
+        Thank you for trusting wash 'n dry!<br/>
         Please present this stub upon pickup.
       </div>
     `;
@@ -1901,7 +1902,9 @@
               ${
                 task.batchLabel
                   ? `<span class="batch-badge">${escapeHtml(task.batchLabel)}</span>`
-                  : `<span class="batch-badge">Washers Locked Until Sorted</span>`
+                  : task.isPreSortBundle
+                  ? `<span class="batch-badge">Washers Locked Until Sorted</span>`
+                  : ""
               }
             </div>
             ${histChips.length > 0 ? `<div class="duration-chips">${histChips.join("")}</div>` : ""}

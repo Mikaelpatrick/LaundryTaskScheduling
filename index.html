@@ -3,21 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>wash 'n dry — Laundry Task Scheduling System</title>
-  <link rel="icon" type="image/webp" href="logo.webp" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="icon" type="image/webp" href="logo.webp?v=9" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
-  <!-- Wash 'N' Dry Logo Loading Screen -->
+  <!-- wash 'n dry Logo Loading Screen -->
   <div id="loading-screen" class="loading-screen" aria-label="Loading wash 'n dry">
     <div class="loader-card">
       <div class="loader-ring-wrap">
         <div class="loader-ring"></div>
         <div class="loader-logo-circle">
-          <img src="logo.webp" alt="wash 'n dry Logo" />
+          <img src="logo.webp?v=9" alt="wash 'n dry Logo" />
         </div>
       </div>
-      <div class="loader-title">wash 'n dry</div>
+      <div class="loader-title">wash <span class="brand-green">'n</span> dry</div>
       <div class="loader-sub">Preparing Laundry Scheduler...</div>
       <div class="loader-bar">
         <div class="loader-bar-fill"></div>
@@ -34,7 +37,7 @@
       <div class="sidebar-top">
         <div class="brand-header">
           <div class="brand-logo" title="wash 'n dry Laundry Services">
-            <img src="logo.webp" alt="wash 'n dry Logo" />
+            <img src="logo.webp?v=9" alt="wash 'n dry Logo" />
           </div>
           <div class="brand-text">
             <strong>wash <span class="brand-green">'n</span> dry</strong>
@@ -630,6 +633,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
