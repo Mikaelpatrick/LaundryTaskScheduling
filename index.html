@@ -121,7 +121,7 @@
       </div>
 
       <div class="sidebar-bottom">
-        <div class="nav-group-label">Active 10-Load Batch</div>
+        <div class="nav-group-label">Category Batches (Max 10)</div>
         <div id="sidebar-batches" class="sidebar-batch-wrap"></div>
 
         <button id="btn-reset" class="sidebar-reset-btn" type="button" title="Reset System Data">
@@ -207,41 +207,51 @@
         <!-- Horizontal Laundry Stage Stepper -->
         <div class="pipeline-bar">
           <div class="pipeline-steps" id="sidebar-filters" role="tablist" aria-label="Laundry Stages">
-            <button class="step-pill" data-filter="Pending" type="button">
-              <span class="step-name">Pending</span>
-              <span class="count-pill pill-amber" id="count-pending">0</span>
+            <button class="step-pill" data-filter="Received" type="button">
+              <span class="step-name">Received</span>
+              <span class="count-pill pill-amber" id="count-received">0</span>
             </button>
             <span class="step-arrow">&rarr;</span>
-            <button class="step-pill active" data-filter="Washing" type="button">
-              <span class="step-name">1. Wash</span>
+            <button class="step-pill active" data-filter="Sorting" type="button">
+              <span class="step-name">1. Sorting</span>
+              <span class="count-pill pill-indigo" id="count-sorting">0</span>
+            </button>
+            <span class="step-arrow">&rarr;</span>
+            <button class="step-pill" data-filter="Washing" type="button">
+              <span class="step-name">2. Washing</span>
               <span class="count-pill pill-cyan" id="count-washing">0</span>
             </button>
             <span class="step-arrow">&rarr;</span>
             <button class="step-pill" data-filter="Drying" type="button">
-              <span class="step-name">2. Dry</span>
+              <span class="step-name">3. Drying</span>
               <span class="count-pill pill-orange" id="count-drying">0</span>
             </button>
             <span class="step-arrow">&rarr;</span>
-            <button class="step-pill" data-filter="Folding/Packing" type="button">
-              <span class="step-name">3. Folding</span>
+            <button class="step-pill" data-filter="Folding" type="button">
+              <span class="step-name">4. Folding</span>
               <span class="count-pill pill-teal" id="count-folding">0</span>
             </button>
             <span class="step-arrow">&rarr;</span>
-            <button class="step-pill" data-filter="Completed" type="button">
-              <span class="step-name">Completed</span>
-              <span class="count-pill pill-emerald" id="count-completed">0</span>
+            <button class="step-pill" data-filter="Packing" type="button">
+              <span class="step-name">5. Packing</span>
+              <span class="count-pill pill-indigo" id="count-packing">0</span>
+            </button>
+            <span class="step-arrow">&rarr;</span>
+            <button class="step-pill" data-filter="Ready" type="button">
+              <span class="step-name">Ready</span>
+              <span class="count-pill pill-emerald" id="count-ready">0</span>
             </button>
           </div>
 
-          <button id="btn-wallboard-toggle" class="btn btn-soft btn-small" type="button" title="Switch between Single Stage and 3-Column Shop Wallboard">
-            3-Column Wallboard
+          <button id="btn-wallboard-toggle" class="btn btn-soft btn-small" type="button" title="Switch between Single Stage and Shop Wallboard">
+            Live Wallboard
           </button>
         </div>
 
         <div class="content-header">
           <div>
-            <h1 id="board-heading">Wash</h1>
-            <p id="board-subtitle" class="subtitle">Assigned to Washer 1–4</p>
+            <h1 id="board-heading">Sorting</h1>
+            <p id="board-subtitle" class="subtitle">Staff inspect &amp; split received clothes by category (3 min fixed)</p>
           </div>
           <div class="content-controls sort-toolbar">
             <label class="sort-label" for="board-sort-by">Sort:</label>
@@ -472,19 +482,13 @@
             </div>
           </div>
 
-          <div class="form-row-3">
-            <div class="form-group">
-              <label for="target-wash-sec">Wash Timer (Fixed)</label>
-              <input id="target-wash-sec" type="text" value="50 min" readonly />
-            </div>
-            <div class="form-group">
-              <label for="target-dry-sec">Dry Timer (Fixed)</label>
-              <input id="target-dry-sec" type="text" value="40 min" readonly />
-            </div>
-            <div class="form-group">
-              <label for="target-fold-sec">Folding Timer (Fixed)</label>
-              <input id="target-fold-sec" type="text" value="30 min" readonly />
-            </div>
+          <div class="fixed-timers-strip">
+            <span><strong>Fixed Stage Timers:</strong></span>
+            <span>Sort: <strong>3m</strong></span>
+            <span>Wash: <strong>50m</strong></span>
+            <span>Dry: <strong>40m</strong></span>
+            <span>Fold: <strong>25m</strong></span>
+            <span>Pack: <strong>5m</strong></span>
           </div>
         </div>
 
@@ -501,12 +505,12 @@
                 <strong id="preview-customer">—</strong>
               </div>
               <div class="pos-row">
-                <span>Loads Split (≤6 kg)</span>
-                <strong id="summary-loads">1 load (6 kg)</strong>
+                <span>Received Weight</span>
+                <strong id="summary-loads">6 kg</strong>
               </div>
               <div class="pos-row">
-                <span>10-Load Batch Slot</span>
-                <strong id="preview-batch">Batch #1</strong>
+                <span>First Stage</span>
+                <strong id="preview-batch">Sorting (3 min)</strong>
               </div>
               <div class="pos-row">
                 <span>Base Rate (₱33/kg)</span>
@@ -529,6 +533,49 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Sorting Station Modal (Split Order by Category, Notes & Photo) -->
+  <div id="sorting-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sorting-modal-title">
+    <div class="modal-content modal-sorting">
+      <div class="modal-header">
+        <div>
+          <h3 id="sorting-modal-title">Clothes Sorting &amp; Inspection Station</h3>
+          <p id="sorting-modal-subtitle" class="modal-subtitle">Split clothes by category (max 6 kg/load) before unlocking Washers.</p>
+        </div>
+        <button id="btn-close-sorting" class="close-x" type="button" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="sorting-weight-bar">
+        <div>
+          <strong>Order Total Weight:</strong> <span id="sort-total-kg">0 kg</span>
+          &nbsp;|&nbsp;
+          <strong>Allocated Across Loads:</strong> <span id="sort-allocated-kg">0 kg</span>
+        </div>
+        <span id="sort-weight-status" class="category-pill pill-bg-completed">✓ Exact Match</span>
+      </div>
+
+      <div id="sorting-loads-container" class="sorting-loads-list"></div>
+
+      <div class="sorting-footer-bar">
+        <button id="btn-add-sort-load" class="btn btn-soft btn-small" type="button">+ Add Another Category Load</button>
+        <div class="modal-actions" style="margin-top:0;">
+          <button id="btn-cancel-sorting" class="btn btn-soft" type="button">Save Draft / Close</button>
+          <button id="btn-confirm-sorting" class="btn btn-success" type="button">✓ Mark Sorting Complete &rarr; Send to Wash</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Preview Lightbox Modal -->
+  <div id="photo-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="photo-modal-title">
+    <div class="modal-content" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 id="photo-modal-title">Load Inspection Photo</h3>
+        <button id="btn-close-photo" class="close-x" type="button" aria-label="Close">&times;</button>
+      </div>
+      <img id="photo-modal-img" src="" alt="Load Inspection" style="width:100%; border-radius:10px; border:1px solid var(--border);" />
     </div>
   </div>
 

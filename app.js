@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "laundry_scheduler_state_v6";
+  const STORAGE_KEY = "laundry_scheduler_state_v7";
   const SUPABASE_URL = "https://jwmpdqvvllfebvgeyfgy.supabase.co";
   const SUPABASE_KEY = "sb_publishable_aJbPFoAaarTJncAZMbTNPQ_0wLnKemE";
   const CLIENT_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -20,22 +20,29 @@
     "employeeQueue",
     "activityLog",
   ];
+
   const PRICE_PER_KG = 33;
   const MAX_KG_PER_LOAD = 6;
   const MAX_LOADS_PER_BATCH = 10;
   const RUSH_FEE = 150;
+  const CATEGORIES = ["Whites", "Colors", "Darks", "Delicates", "Heavy Items"];
+
   const FIXED_STAGE_DURATIONS = {
-    WASH: 50 * 60, // 50 minutes
-    DRY: 40 * 60,  // 40 minutes
-    FOLD: 30 * 60, // 30 minutes
+    SORT: 3 * 60,  // 3 minutes fixed
+    WASH: 50 * 60, // 50 minutes fixed
+    DRY: 40 * 60,  // 40 minutes fixed
+    FOLD: 25 * 60, // 25 minutes fixed
+    PACK: 5 * 60,  // 5 minutes fixed
   };
 
   const STATUS_RANK = {
-    Pending: 1,
-    Washing: 2,
-    Drying: 3,
-    "Folding/Packing": 4,
-    Completed: 5,
+    Received: 1,
+    Sorting: 2,
+    Washing: 3,
+    Drying: 4,
+    Folding: 5,
+    Packing: 6,
+    Ready: 7,
   };
 
   const defaultMachines = () => [
@@ -55,7 +62,7 @@
     nextLogId: 1,
     waitThresholdSec: 20,
     soundEnabled: true,
-    taskFilter: "Washing",
+    taskFilter: "Sorting",
     wallboardMode: false,
     activeView: "board",
     searchQuery: "",
@@ -64,7 +71,7 @@
       queue: { by: "priority", dir: "asc" },
       orders: { by: "priority", dir: "asc", groupByCustomer: false },
     },
-    batches: [{ batchNumber: 1, taskIds: [], createdAt: Date.now() }],
+    batches: [],
     employees: [
       { id: 1, name: "Employee 1", status: "Available", shiftState: "On Shift", dailyTaskCount: 0, lastFinishedAt: 0, activeTaskId: null },
       { id: 2, name: "Employee 2", status: "Available", shiftState: "On Shift", dailyTaskCount: 0, lastFinishedAt: 0, activeTaskId: null },
@@ -79,8 +86,31 @@
     activityLog: [],
   });
 
+  function normalizeLegacyState(st) {
+    if (!st || typeof st !== "object") return defaultState();
+    if (!Array.isArray(st.batches)) st.batches = [];
+    st.batches.forEach((b) => {
+      if (!b.category) b.category = "Whites";
+      if (!Array.isArray(b.taskIds)) b.taskIds = [];
+    });
+    if (Array.isArray(st.tasks)) {
+      st.tasks.forEach((t) => {
+        if (t.status === "Pending") t.status = t.isSortedLoad ? "Washing" : "Received";
+        if (t.status === "Folding/Packing") t.status = "Folding";
+        if (t.status === "Completed") t.status = "Ready";
+        if (!t.stageHistory) t.stageHistory = { SORT: 0, WASH: 0, DRY: 0, FOLD: 0, PACK: 0 };
+      });
+    }
+    if (!st.sortSettings) st.sortSettings = defaultState().sortSettings;
+    if (typeof st.wallboardMode !== "boolean") st.wallboardMode = false;
+    if (!STATUS_RANK[st.taskFilter]) st.taskFilter = "Sorting";
+    return st;
+  }
+
   let state = loadState();
   let overrideTargetTaskId = null;
+  let activeSortingTaskId = null;
+  let sortingModalRows = [];
 
   // DOM Elements
   const sidebarBatches = document.getElementById("sidebar-batches");
@@ -125,11 +155,13 @@
   const boardHeading = document.getElementById("board-heading");
   const boardSubtitle = document.getElementById("board-subtitle");
   const btnOpenCreate = document.getElementById("btn-open-create");
-  const countPending = document.getElementById("count-pending");
+  const countReceived = document.getElementById("count-received");
+  const countSorting = document.getElementById("count-sorting");
   const countWashing = document.getElementById("count-washing");
   const countDrying = document.getElementById("count-drying");
   const countFolding = document.getElementById("count-folding");
-  const countCompleted = document.getElementById("count-completed");
+  const countPacking = document.getElementById("count-packing");
+  const countReady = document.getElementById("count-ready");
 
   // POS Create Modal
   const createModal = document.getElementById("create-modal");
@@ -142,9 +174,6 @@
   const createdBySelect = document.getElementById("created-by");
   const addonFeeInput = document.getElementById("addon-fee");
   const isRushCheckbox = document.getElementById("is-rush");
-  const targetWashInput = document.getElementById("target-wash-sec");
-  const targetDryInput = document.getElementById("target-dry-sec");
-  const targetFoldInput = document.getElementById("target-fold-sec");
 
   // POS Live Preview Elements
   const previewOrderNo = document.getElementById("preview-order-no");
@@ -154,6 +183,18 @@
   const previewBase = document.getElementById("preview-base");
   const previewAddon = document.getElementById("preview-addon");
   const summaryPrice = document.getElementById("summary-price");
+
+  // Sorting Station Modal Elements
+  const sortingModal = document.getElementById("sorting-modal");
+  const sortingModalSubtitle = document.getElementById("sorting-modal-subtitle");
+  const sortTotalKgEl = document.getElementById("sort-total-kg");
+  const sortAllocatedKgEl = document.getElementById("sort-allocated-kg");
+  const sortWeightStatusEl = document.getElementById("sort-weight-status");
+  const sortingLoadsContainer = document.getElementById("sorting-loads-container");
+
+  // Photo Modal
+  const photoModal = document.getElementById("photo-modal");
+  const photoModalImg = document.getElementById("photo-modal-img");
 
   // Override Modal
   const overrideModal = document.getElementById("override-modal");
@@ -167,9 +208,10 @@
   // Receipt Modal
   const receiptModal = document.getElementById("receipt-modal");
   const receiptBody = document.getElementById("receipt-body");
+
+  // Cloud Sync State
   const cloudStatusPill = document.getElementById("cloud-status-pill");
   const cloudStatusText = document.getElementById("cloud-status-text");
-
   let supabaseClient = null;
   let cloudReady = false;
   let cloudPushTimer = null;
@@ -198,9 +240,7 @@
         state[k] = remoteData[k];
       }
     });
-    if (!state.batches || state.batches.length === 0) {
-      state.batches = [{ batchNumber: 1, taskIds: [], createdAt: Date.now() }];
-    }
+    normalizeLegacyState(state);
     saveState(false);
     render();
   }
@@ -257,7 +297,6 @@
       if (data && data.data) {
         applySharedState(data.data);
       } else {
-        // First connect: seed cloud row with current state
         const { error: seedErr } = await supabaseClient.from("shop_state").upsert({
           id: 1,
           data: extractSharedState(),
@@ -291,17 +330,7 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (!parsed.batches || parsed.batches.length === 0) {
-          parsed.batches = [{ batchNumber: 1, taskIds: [], createdAt: Date.now() }];
-        }
-        if (!parsed.sortSettings) {
-          parsed.sortSettings = defaultState().sortSettings;
-        }
-        if (typeof parsed.wallboardMode !== "boolean") {
-          parsed.wallboardMode = false;
-        }
-        return parsed;
+        return normalizeLegacyState(JSON.parse(raw));
       }
     } catch (_) {
       // Ignore storage errors
@@ -331,6 +360,11 @@
 
   function normalizeCustomerKey(name) {
     return String(name ?? "").trim().toLowerCase();
+  }
+
+  function categoryCssClass(cat) {
+    if (cat === "Heavy Items") return "cat-Heavy";
+    return `cat-${cat || "Whites"}`;
   }
 
   function formatTime(ts) {
@@ -407,47 +441,42 @@
     return loads;
   }
 
-  function previewBatchPlacement(loadCount) {
-    const lastBatch = state.batches[state.batches.length - 1];
-    const currentUsed = lastBatch ? lastBatch.taskIds.length : 0;
-    const startBatchNum = lastBatch ? lastBatch.batchNumber : 1;
+  // Category-Based 10-Load Batch Assignment (e.g., "Whites Batch #1 — Loads: X / 10")
+  function assignLoadToCategoryBatch(taskId, category) {
+    const cat = category || "Whites";
+    const matching = state.batches.filter((b) => b.category === cat);
+    let target = matching[matching.length - 1];
 
-    if (currentUsed + loadCount <= MAX_LOADS_PER_BATCH) {
-      const targetBatch = currentUsed === MAX_LOADS_PER_BATCH ? startBatchNum + 1 : startBatchNum;
-      return `Batch #${targetBatch}`;
-    }
-    return `Batch #${startBatchNum} → #${startBatchNum + Math.ceil((currentUsed + loadCount) / MAX_LOADS_PER_BATCH) - 1}`;
-  }
-
-  function assignLoadToBatch(taskId) {
-    let currentBatch = state.batches[state.batches.length - 1];
-    if (!currentBatch || currentBatch.taskIds.length >= MAX_LOADS_PER_BATCH) {
-      const nextNum = currentBatch ? currentBatch.batchNumber + 1 : 1;
-      currentBatch = {
+    if (!target || target.taskIds.length >= MAX_LOADS_PER_BATCH) {
+      const nextNum = target ? target.batchNumber + 1 : 1;
+      target = {
+        category: cat,
         batchNumber: nextNum,
         taskIds: [],
         createdAt: Date.now(),
       };
-      state.batches.push(currentBatch);
+      state.batches.push(target);
     }
-    currentBatch.taskIds.push(taskId);
+
+    target.taskIds.push(taskId);
     return {
-      batchNumber: currentBatch.batchNumber,
-      slotInBatch: currentBatch.taskIds.length,
+      category: cat,
+      batchNumber: target.batchNumber,
+      slotInBatch: target.taskIds.length,
+      batchLabel: `${cat} Batch #${target.batchNumber} (${target.taskIds.length}/10)`,
     };
   }
 
   function updateOrderSummary() {
     const kg = Math.max(0.5, Number(taskKgInput.value) || 0);
     const addon = Math.max(0, Number(addonFeeInput.value) || 0);
-    const loads = splitIntoLoads(kg);
-    const breakdown = loads.map((l) => `${l} kg`).join(" + ");
+    const estLoads = splitIntoLoads(kg);
     const baseAmt = kg * PRICE_PER_KG;
 
     if (previewOrderNo) previewOrderNo.textContent = orderNumberInput.value || `ORD-${state.nextOrderNum}`;
     if (previewCustomer) previewCustomer.textContent = customerNameInput.value.trim() || "—";
-    summaryLoads.textContent = `${loads.length} load${loads.length > 1 ? "s" : ""} (${breakdown})`;
-    if (previewBatch) previewBatch.textContent = previewBatchPlacement(loads.length);
+    summaryLoads.textContent = `${kg} kg (Est. ${estLoads.length} load${estLoads.length > 1 ? "s" : ""})`;
+    if (previewBatch) previewBatch.textContent = "Sorting (3 min)";
     if (previewBase) previewBase.textContent = formatPeso(baseAmt);
     if (previewAddon) previewAddon.textContent = formatPeso(addon);
     summaryPrice.textContent = formatPeso(baseAmt + addon);
@@ -509,7 +538,7 @@
   }
 
   function startTaskStageTimer(task, stage) {
-    const targetSec = FIXED_STAGE_DURATIONS[stage] || 30 * 60;
+    const targetSec = FIXED_STAGE_DURATIONS[stage] || 180;
     task.activeStageTimer = {
       stage,
       startedAt: Date.now(),
@@ -523,7 +552,7 @@
     let elapsedMs = 0;
     if (task.activeStageTimer && task.activeStageTimer.stage === stage) {
       elapsedMs = Math.max(0, Date.now() - task.activeStageTimer.startedAt);
-      if (!task.stageHistory) task.stageHistory = { WASH: 0, DRY: 0, FOLD: 0 };
+      if (!task.stageHistory) task.stageHistory = { SORT: 0, WASH: 0, DRY: 0, FOLD: 0, PACK: 0 };
       task.stageHistory[stage] = (task.stageHistory[stage] || 0) + elapsedMs;
       task.activeStageTimer = null;
     }
@@ -559,7 +588,9 @@
       if (noteSuffix) {
         log.notes = log.notes ? `${log.notes} | ${noteSuffix}` : noteSuffix;
       }
+      return log.durationMs;
     }
+    return timerElapsed;
   }
 
   function enqueue(queueArr, taskId, stage, isPriority = false) {
@@ -598,20 +629,54 @@
     });
   }
 
-  // Stage 1: Washing
+  // Stage 0 -> 1: Received -> Sorting (3 min fixed, Staff Occupied, Washers Locked)
+  function tryStartSorting(task, frontOnWait = false) {
+    const priority = frontOnWait || task.isRush;
+    const emp = selectFairEmployee();
+    if (!emp) {
+      task.status = "Received";
+      enqueue(state.employeeQueue, task.id, "SORT", priority);
+      showToast(
+        `All 3 staff busy. ${task.orderNumber} saved as Received (waiting for Sorting).`,
+        "warning"
+      );
+      return;
+    }
+
+    task.status = "Sorting";
+    task.assignedEmployeeId = emp.id;
+    task.assignedMachineId = null;
+    startTaskStageTimer(task, "SORT");
+
+    emp.status = "Unavailable";
+    emp.activeTaskId = task.id;
+    emp.dailyTaskCount += 1;
+
+    addLog(task, "SORT", emp.id, null, `${emp.name} sorting & inspecting clothes (${task.loadKg} kg)`);
+    showToast(`Notification to ${emp.name}: Sort & inspect ${task.orderNumber} (${task.loadKg} kg, 3 min).`, "success");
+  }
+
+  // Stage 2: Washing (50 min fixed — strictly unlocked only after Sorting completes!)
   function tryStartWashing(task, frontOnWait = false) {
+    if (!task.isSortedLoad) {
+      showToast("Washing is locked until Sorting is marked complete.", "warning");
+      return;
+    }
+
     const priority = frontOnWait || task.isRush;
     const washer = selectFairMachine("Washer");
     if (!washer) {
+      task.status = "Received";
       enqueue(state.washerQueue, task.id, "WASH", priority);
-      showToast(`All 4 washers busy. Task #${task.id} queued (Batch #${task.batchNumber}).`, "warning");
+      showToast(`All 4 washers busy. Load #${task.id} (${task.category}) queued in Washer Queue.`, "warning");
       return;
     }
 
     const emp = selectFairEmployee();
     if (!emp) {
+      task.status = "Received";
       enqueue(state.employeeQueue, task.id, "WASH", priority);
-      showToast(`All 3 employees busy. Task #${task.id} added to Employee Queue.`, "warning");
+      showToast(`All 3 staff busy. Load #${task.id} queued to be loaded into washer.`, "warning");
       return;
     }
 
@@ -627,24 +692,30 @@
     emp.dailyTaskCount += 1;
     emp.lastFinishedAt = Date.now();
 
-    addLog(task, "WASH", emp.id, washer.id, `Loaded ${task.loadKg} kg into ${washer.name} (Batch #${task.batchNumber})`);
-    showToast(`Notification to ${emp.name}: Load ${task.orderNumber} (#${task.id}) into ${washer.name}.`, "success");
+    addLog(
+      task,
+      "WASH",
+      emp.id,
+      washer.id,
+      `Loaded ${task.loadKg} kg ${task.category} into ${washer.name} (${task.batchLabel})`
+    );
+    showToast(`Notification to ${emp.name}: Load #${task.id} (${task.category}) into ${washer.name}.`, "success");
   }
 
-  // Stage 2: Drying
+  // Stage 3: Drying (40 min fixed)
   function tryStartDrying(task, frontOnWait = false) {
     const priority = frontOnWait || task.isRush;
     const dryer = selectFairMachine("Dryer");
     if (!dryer) {
       enqueue(state.dryerQueue, task.id, "DRY", priority);
-      showToast(`All 4 dryers busy. Task #${task.id} added to Dryer Queue.`, "warning");
+      showToast(`All 4 dryers busy. Load #${task.id} added to Dryer Queue.`, "warning");
       return;
     }
 
     const emp = selectFairEmployee();
     if (!emp) {
       enqueue(state.employeeQueue, task.id, "DRY", priority);
-      showToast(`All 3 employees busy. Task #${task.id} waiting for transfer to Dryer.`, "warning");
+      showToast(`All 3 staff busy. Load #${task.id} waiting for transfer to Dryer.`, "warning");
       return;
     }
 
@@ -660,21 +731,21 @@
     emp.dailyTaskCount += 1;
     emp.lastFinishedAt = Date.now();
 
-    addLog(task, "DRY", emp.id, dryer.id, `Transferred ${task.loadKg} kg to ${dryer.name}`);
-    showToast(`Notification to ${emp.name}: Move ${task.orderNumber} (#${task.id}) to ${dryer.name}.`, "success");
+    addLog(task, "DRY", emp.id, dryer.id, `Transferred ${task.loadKg} kg ${task.category || ""} to ${dryer.name}`);
+    showToast(`Notification to ${emp.name}: Move Load #${task.id} to ${dryer.name}.`, "success");
   }
 
-  // Stage 3: Folding / Packing
+  // Stage 4: Folding (25 min fixed, Staff Occupied)
   function tryStartFolding(task, frontOnWait = false) {
     const priority = frontOnWait || task.isRush;
     const emp = selectFairEmployee();
     if (!emp) {
       enqueue(state.employeeQueue, task.id, "FOLD", priority);
-      showToast(`All 3 employees busy. Task #${task.id} waiting in Employee Queue for folding.`, "warning");
+      showToast(`All 3 staff busy. Load #${task.id} waiting in Employee Queue for Folding.`, "warning");
       return;
     }
 
-    task.status = "Folding/Packing";
+    task.status = "Folding";
     task.assignedMachineId = null;
     task.assignedEmployeeId = emp.id;
     startTaskStageTimer(task, "FOLD");
@@ -683,8 +754,34 @@
     emp.activeTaskId = task.id;
     emp.dailyTaskCount += 1;
 
-    addLog(task, "FOLD", emp.id, null, `${emp.name} folding & packing (${task.loadKg} kg)`);
-    showToast(`Notification to ${emp.name}: Fold & pack ${task.orderNumber} (#${task.id}).`, "success");
+    addLog(task, "FOLD", emp.id, null, `${emp.name} folding (${task.loadKg} kg ${task.category || ""})`);
+    showToast(`Notification to ${emp.name}: Fold ${task.orderNumber} (#${task.id}).`, "success");
+  }
+
+  // Stage 5: Packing (5 min fixed, Staff Occupied)
+  function tryStartPacking(task, preferredEmp = null, frontOnWait = false) {
+    const priority = frontOnWait || task.isRush;
+    let emp = preferredEmp && preferredEmp.shiftState === "On Shift" && preferredEmp.status === "Available"
+      ? preferredEmp
+      : selectFairEmployee();
+
+    if (!emp) {
+      enqueue(state.employeeQueue, task.id, "PACK", priority);
+      showToast(`All 3 staff busy. Load #${task.id} waiting in Employee Queue for Packing.`, "warning");
+      return;
+    }
+
+    task.status = "Packing";
+    task.assignedMachineId = null;
+    task.assignedEmployeeId = emp.id;
+    startTaskStageTimer(task, "PACK");
+
+    emp.status = "Unavailable";
+    emp.activeTaskId = task.id;
+    emp.dailyTaskCount += 1;
+
+    addLog(task, "PACK", emp.id, null, `${emp.name} packing (${task.loadKg} kg ${task.category || ""})`);
+    showToast(`Notification to ${emp.name}: Pack ${task.orderNumber} (#${task.id}, 5 min).`, "success");
   }
 
   function finishMachineStage(machineId) {
@@ -700,7 +797,7 @@
     machine.currentTaskId = null;
     machine.lastUsedAt = Date.now();
 
-    showToast(`${machine.name} finished Task #${task.id} and is now Available.`, "info");
+    showToast(`${machine.name} finished Load #${task.id} and is now Available.`, "info");
 
     if (machine.type === "Washer" && state.washerQueue.length > 0) {
       const nextEntry = state.washerQueue.shift();
@@ -719,7 +816,7 @@
         if (state.activeView === "board" && !state.wallboardMode) state.taskFilter = "Drying";
       } else {
         tryStartFolding(task);
-        if (state.activeView === "board" && !state.wallboardMode) state.taskFilter = "Folding/Packing";
+        if (state.activeView === "board" && !state.wallboardMode) state.taskFilter = "Folding";
       }
     }
 
@@ -728,29 +825,29 @@
   }
 
   function dispatchFromEmployeeQueue() {
-    if (state.employeeQueue.length === 0) return;
-    if (getEligibleEmployees().length === 0) return;
+    while (state.employeeQueue.length > 0 && getEligibleEmployees().length > 0) {
+      const nextEntry = state.employeeQueue.shift();
+      const task = getTask(nextEntry.taskId);
+      if (!task) continue;
 
-    const nextEntry = state.employeeQueue.shift();
-    const task = getTask(nextEntry.taskId);
-    if (!task) return;
-
-    if (nextEntry.stage === "WASH") tryStartWashing(task);
-    else if (nextEntry.stage === "DRY") tryStartDrying(task);
-    else tryStartFolding(task);
+      if (nextEntry.stage === "SORT") tryStartSorting(task);
+      else if (nextEntry.stage === "WASH") tryStartWashing(task);
+      else if (nextEntry.stage === "DRY") tryStartDrying(task);
+      else if (nextEntry.stage === "FOLD") tryStartFolding(task);
+      else if (nextEntry.stage === "PACK") tryStartPacking(task);
+      break;
+    }
   }
 
-  function createOrderAndScheduleTasks(
+  // Create New Order -> Enters Received -> Auto-Assigns to Sorting (3 min)
+  function createOrderAndScheduleSorting(
     customerName,
     title,
     details,
     totalKg,
     addonFee,
     isRush,
-    createdById,
-    washTargetSec,
-    dryTargetSec,
-    foldTargetSec
+    createdById
   ) {
     const orderNumber = `ORD-${state.nextOrderNum++}`;
     const cleanCustomer = customerName.trim();
@@ -760,12 +857,20 @@
     ).length;
     const customerOrderSeq = existingCustomerOrders + 1;
 
-    const loads = splitIntoLoads(totalKg);
+    const kgNum = Number(totalKg);
     const addon = Math.max(0, Number(addonFee) || 0);
-    const orderTotalPrice = Number(totalKg) * PRICE_PER_KG + addon;
+    const orderTotalPrice = kgNum * PRICE_PER_KG + addon;
     const baseCreatedAt = Date.now();
 
-    const targetDurations = { ...FIXED_STAGE_DURATIONS };
+    const bundleTaskId = state.nextTaskId++;
+    const initialChunks = splitIntoLoads(kgNum).map((w, i) => ({
+      category: i === 0 ? "Whites" : "Colors",
+      kg: w,
+      itemCount: Math.max(1, Math.round(w * 3)),
+      stainsDamage: "",
+      itemsFound: "",
+      photoDataUrl: "",
+    }));
 
     const order = {
       orderNumber,
@@ -773,57 +878,326 @@
       customerOrderSeq,
       title: title.trim(),
       details: details.trim(),
-      totalKg: Number(totalKg),
-      totalLoads: loads.length,
+      totalKg: kgNum,
+      totalLoads: initialChunks.length,
       addonFee: addon,
       totalPrice: orderTotalPrice,
       isPaid: false,
       isRush: Boolean(isRush),
+      isSorted: false,
+      sortDurationMs: 0,
+      sortedByEmployeeId: null,
       createdAt: baseCreatedAt,
-      taskIds: [],
+      taskIds: [bundleTaskId],
     };
 
-    loads.forEach((loadKg, idx) => {
-      const taskId = state.nextTaskId++;
-      const batchInfo = assignLoadToBatch(taskId);
-      const task = {
-        id: taskId,
-        orderNumber,
-        customerName: order.customerName,
-        customerOrderSeq,
-        title: order.title,
-        details: order.details,
-        loadNumber: idx + 1,
-        totalLoads: loads.length,
-        loadKg,
-        loadPrice: loadKg * PRICE_PER_KG,
-        orderTotalKg: order.totalKg,
-        orderTotalPrice,
-        batchNumber: batchInfo.batchNumber,
-        slotInBatch: batchInfo.slotInBatch,
-        isRush: order.isRush,
-        status: "Pending",
-        targetDurations: { ...targetDurations },
-        activeStageTimer: null,
-        stageHistory: { WASH: 0, DRY: 0, FOLD: 0 },
-        assignedEmployeeId: null,
-        assignedMachineId: null,
-        createdByEmployeeId: Number(createdById),
-        createdAt: baseCreatedAt + idx,
-        completedAt: null,
-      };
-      order.taskIds.push(task.id);
-      state.tasks.push(task);
-      tryStartWashing(task);
-    });
+    const sortingTask = {
+      id: bundleTaskId,
+      orderNumber,
+      customerName: order.customerName,
+      customerOrderSeq,
+      title: order.title,
+      details: order.details,
+      isPreSortBundle: true,
+      isSortedLoad: false,
+      category: "Unsorted",
+      loadNumber: 1,
+      totalLoads: 1,
+      loadKg: kgNum,
+      loadPrice: kgNum * PRICE_PER_KG,
+      orderTotalKg: kgNum,
+      orderTotalPrice,
+      draftSortLoads: initialChunks,
+      isRush: order.isRush,
+      status: "Received",
+      activeStageTimer: null,
+      stageHistory: { SORT: 0, WASH: 0, DRY: 0, FOLD: 0, PACK: 0 },
+      assignedEmployeeId: null,
+      assignedMachineId: null,
+      createdByEmployeeId: Number(createdById),
+      createdAt: baseCreatedAt,
+      completedAt: null,
+    };
 
     state.orders.push(order);
+    state.tasks.push(sortingTask);
 
-    if (loads.length > 1) {
+    tryStartSorting(sortingTask);
+    if (state.activeView === "board" && !state.wallboardMode) {
+      state.taskFilter = sortingTask.status; // "Sorting" or "Received"
+    }
+
+    saveState();
+    render();
+  }
+
+  // Interactive Sorting Station Modal Logic
+  function openSortingModal(taskId) {
+    const task = getTask(taskId);
+    if (!task || task.status !== "Sorting") return;
+
+    activeSortingTaskId = task.id;
+    const emp = task.assignedEmployeeId ? getEmployee(task.assignedEmployeeId) : null;
+    sortingModalSubtitle.textContent = `${task.orderNumber} • ${task.customerName} • Handled by ${
+      emp ? emp.name : "Staff"
+    } (Max 6 kg per load)`;
+
+    sortingModalRows =
+      Array.isArray(task.draftSortLoads) && task.draftSortLoads.length > 0
+        ? JSON.parse(JSON.stringify(task.draftSortLoads))
+        : splitIntoLoads(task.orderTotalKg).map((w) => ({
+            category: "Whites",
+            kg: w,
+            itemCount: Math.max(1, Math.round(w * 3)),
+            stainsDamage: "",
+            itemsFound: "",
+            photoDataUrl: "",
+          }));
+
+    renderSortingModalRows();
+    sortingModal.classList.remove("hidden");
+  }
+
+  function updateSortingWeightValidation() {
+    const task = getTask(activeSortingTaskId);
+    if (!task) return { valid: false, allocated: 0, target: 0 };
+    const target = Number(task.orderTotalKg);
+    const allocated = Number(
+      sortingModalRows.reduce((sum, r) => sum + (Number(r.kg) || 0), 0).toFixed(2)
+    );
+    const overMaxLoad = sortingModalRows.some((r) => Number(r.kg) > MAX_KG_PER_LOAD || Number(r.kg) <= 0);
+    const matchesTotal = Math.abs(allocated - target) <= 0.05;
+
+    sortTotalKgEl.textContent = `${target} kg`;
+    sortAllocatedKgEl.textContent = `${allocated} kg`;
+
+    if (overMaxLoad) {
+      sortWeightStatusEl.className = "category-pill pill-bg-priority";
+      sortWeightStatusEl.textContent = "⚠ Each load must be 0.5 – 6 kg";
+      return { valid: false, allocated, target };
+    }
+    if (!matchesTotal) {
+      sortWeightStatusEl.className = "category-pill pill-bg-pending";
+      const diff = Number((target - allocated).toFixed(2));
+      sortWeightStatusEl.textContent =
+        diff > 0 ? `⚠ ${diff} kg remaining to allocate` : `⚠ Exceeds total by ${Math.abs(diff)} kg`;
+      return { valid: false, allocated, target };
+    }
+
+    sortWeightStatusEl.className = "category-pill pill-bg-completed";
+    sortWeightStatusEl.textContent = "✓ Exact Weight Match";
+    return { valid: true, allocated, target };
+  }
+
+  function renderSortingModalRows() {
+    sortingLoadsContainer.innerHTML = sortingModalRows
+      .map((row, idx) => {
+        const catOptions = CATEGORIES.map(
+          (c) => `<option value="${c}" ${row.category === c ? "selected" : ""}>${c}</option>`
+        ).join("");
+        return `
+          <div class="sort-load-card" data-sort-idx="${idx}">
+            <div class="sort-load-top">
+              <strong>Sorted Load #${idx + 1}</strong>
+              ${
+                sortingModalRows.length > 1
+                  ? `<button class="btn btn-outline-danger btn-small" type="button" data-remove-sort-row="${idx}">Remove Load</button>`
+                  : `<span class="task-id-label">Max 6 kg / load</span>`
+              }
+            </div>
+            <div class="sort-load-grid">
+              <div class="form-group">
+                <label>Category</label>
+                <select data-sort-field="category" data-idx="${idx}">${catOptions}</select>
+              </div>
+              <div class="form-group">
+                <label>Weight (kg, max 6)</label>
+                <input type="number" min="0.5" max="6" step="0.5" value="${row.kg}" data-sort-field="kg" data-idx="${idx}" />
+              </div>
+              <div class="form-group">
+                <label>Item Count (pcs)</label>
+                <input type="number" min="1" max="500" step="1" value="${row.itemCount || 1}" data-sort-field="itemCount" data-idx="${idx}" />
+              </div>
+            </div>
+            <div class="sort-notes-grid">
+              <div class="form-group">
+                <label>Stains / Damage Notes</label>
+                <input type="text" placeholder="e.g., Collar stain, loose button" value="${escapeHtml(row.stainsDamage || "")}" data-sort-field="stainsDamage" data-idx="${idx}" />
+              </div>
+              <div class="form-group">
+                <label>Pocket Items Found</label>
+                <input type="text" placeholder="e.g., ₱50 coin, house key" value="${escapeHtml(row.itemsFound || "")}" data-sort-field="itemsFound" data-idx="${idx}" />
+              </div>
+              <div class="form-group">
+                <label>Optional Photo</label>
+                <div class="sort-photo-row">
+                  <input type="file" accept="image/*" data-sort-photo="${idx}" />
+                  ${
+                    row.photoDataUrl
+                      ? `<img src="${row.photoDataUrl}" alt="Load photo" class="sort-photo-thumb" data-view-photo="${row.photoDataUrl}" title="Click to enlarge" />`
+                      : ""
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    updateSortingWeightValidation();
+  }
+
+  // Client-side Canvas Thumbnail Compression (<= 260px JPEG for fast Supabase Realtime sync)
+  function compressPhotoFile(file) {
+    return new Promise((resolve) => {
+      if (!file) return resolve("");
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 260;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxDim) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else if (h >= w && h > maxDim) {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.58));
+        };
+        img.onerror = () => resolve("");
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function saveSortingDraftAndClose() {
+    const task = getTask(activeSortingTaskId);
+    if (task) {
+      task.draftSortLoads = JSON.parse(JSON.stringify(sortingModalRows));
+      saveState();
+    }
+    sortingModal.classList.add("hidden");
+    activeSortingTaskId = null;
+  }
+
+  function confirmSortingComplete() {
+    const bundleTask = getTask(activeSortingTaskId);
+    if (!bundleTask || bundleTask.status !== "Sorting") return;
+
+    const check = updateSortingWeightValidation();
+    if (!check.valid) {
       showToast(
-        `${orderNumber} (${totalKg} kg) split into ${loads.length} loads (1→${loads.length}). Total: ${formatPeso(orderTotalPrice)}.`,
-        "info"
+        "Please make sure every load is 0.5–6 kg and the total matches the order weight.",
+        "warning"
       );
+      return;
+    }
+
+    const order = getOrder(bundleTask.orderNumber);
+    const sortingEmp = bundleTask.assignedEmployeeId
+      ? getEmployee(bundleTask.assignedEmployeeId)
+      : null;
+
+    const sortElapsedMs = closeOpenLog(
+      bundleTask.id,
+      "SORT",
+      `Sorted into ${sortingModalRows.length} category load(s)`
+    );
+
+    if (sortingEmp) {
+      sortingEmp.activeTaskId = null;
+      sortingEmp.lastFinishedAt = Date.now();
+      sortingEmp.status = "Available";
+    }
+
+    // Remove the pre-sort bundle task and replace with 1..N sorted category loads
+    state.tasks = state.tasks.filter((t) => t.id !== bundleTask.id);
+    const createdLoadIds = [];
+    const newLoadTasks = [];
+
+    sortingModalRows.forEach((row, idx) => {
+      const loadId = state.nextTaskId++;
+      const cat = row.category || "Whites";
+      const kg = Number(row.kg);
+      const batchInfo = assignLoadToCategoryBatch(loadId, cat);
+
+      const loadTask = {
+        id: loadId,
+        orderNumber: bundleTask.orderNumber,
+        customerName: bundleTask.customerName,
+        customerOrderSeq: bundleTask.customerOrderSeq,
+        title: `${cat} — ${bundleTask.title}`,
+        details: bundleTask.details,
+        isPreSortBundle: false,
+        isSortedLoad: true,
+        category: cat,
+        itemCount: Math.max(1, Number(row.itemCount) || 1),
+        stainsDamage: String(row.stainsDamage || "").trim(),
+        itemsFound: String(row.itemsFound || "").trim(),
+        photoDataUrl: row.photoDataUrl || "",
+        loadNumber: idx + 1,
+        totalLoads: sortingModalRows.length,
+        loadKg: kg,
+        loadPrice: kg * PRICE_PER_KG,
+        orderTotalKg: bundleTask.orderTotalKg,
+        orderTotalPrice: bundleTask.orderTotalPrice,
+        batchNumber: batchInfo.batchNumber,
+        slotInBatch: batchInfo.slotInBatch,
+        batchLabel: batchInfo.batchLabel,
+        isRush: bundleTask.isRush,
+        status: "Received",
+        activeStageTimer: null,
+        stageHistory: {
+          SORT: idx === 0 ? sortElapsedMs : 0,
+          WASH: 0,
+          DRY: 0,
+          FOLD: 0,
+          PACK: 0,
+        },
+        assignedEmployeeId: null,
+        assignedMachineId: null,
+        createdByEmployeeId: bundleTask.createdByEmployeeId,
+        createdAt: bundleTask.createdAt + idx,
+        completedAt: null,
+      };
+
+      createdLoadIds.push(loadId);
+      newLoadTasks.push(loadTask);
+      state.tasks.push(loadTask);
+    });
+
+    if (order) {
+      order.isSorted = true;
+      order.sortDurationMs = sortElapsedMs;
+      order.sortedByEmployeeId = sortingEmp ? sortingEmp.id : null;
+      order.totalLoads = newLoadTasks.length;
+      order.taskIds = createdLoadIds;
+    }
+
+    sortingModal.classList.add("hidden");
+    activeSortingTaskId = null;
+
+    // Dispatch each sorted load to Washers (or Washer Queue) in ascending 1..N order
+    newLoadTasks.forEach((lt) => tryStartWashing(lt));
+
+    // Also let freed sorting staff pick up any waiting Employee Queue item
+    dispatchFromEmployeeQueue();
+
+    if (state.activeView === "board" && !state.wallboardMode) {
+      state.taskFilter = newLoadTasks.some((t) => t.status === "Washing")
+        ? "Washing"
+        : "Received";
     }
 
     saveState();
@@ -860,25 +1234,46 @@
     render();
   }
 
-  function completeFoldingTask(employeeId) {
+  // Complete Folding -> Transition to Packing (5 min) -> Ready
+  function completeEmployeeActiveStage(employeeId) {
     const emp = getEmployee(employeeId);
     if (!emp || !emp.activeTaskId) return;
 
     const task = getTask(emp.activeTaskId);
     if (!task) return;
 
+    if (task.status === "Sorting") {
+      openSortingModal(task.id);
+      return;
+    }
+
     const now = Date.now();
-    task.status = "Completed";
-    task.completedAt = now;
-    closeOpenLog(task.id, "FOLD", "Completed");
 
-    emp.activeTaskId = null;
-    emp.lastFinishedAt = now;
-    emp.status = "Available";
+    if (task.status === "Folding") {
+      closeOpenLog(task.id, "FOLD", "Folding finished");
+      emp.activeTaskId = null;
+      emp.lastFinishedAt = now;
+      emp.status = "Available";
 
-    showToast(`${emp.name} completed ${task.orderNumber} (#${task.id})!`, "success");
-    if (state.activeView === "board" && !state.wallboardMode) state.taskFilter = "Completed";
-    dispatchFromEmployeeQueue();
+      tryStartPacking(task, emp);
+      if (state.activeView === "board" && !state.wallboardMode) {
+        state.taskFilter = "Packing";
+      }
+    } else if (task.status === "Packing") {
+      task.status = "Ready";
+      task.completedAt = now;
+      closeOpenLog(task.id, "PACK", "Packed & Ready for Pickup");
+
+      emp.activeTaskId = null;
+      emp.lastFinishedAt = now;
+      emp.status = "Available";
+
+      showToast(`${emp.name} packed ${task.orderNumber} (#${task.id}) — Ready for Pickup!`, "success");
+      if (state.activeView === "board" && !state.wallboardMode) {
+        state.taskFilter = "Ready";
+      }
+      dispatchFromEmployeeQueue();
+    }
 
     if (state.employeeQueue.length === 0) {
       alertBanner.classList.add("hidden");
@@ -905,14 +1300,18 @@
     const task = getTask(emp.activeTaskId);
     if (!task) return;
 
-    closeOpenLog(task.id, "FOLD", `Interrupted: ${emp.name} went offline`);
+    const stageMap = { Sorting: "SORT", Folding: "FOLD", Packing: "PACK" };
+    const stageCode = stageMap[task.status] || "FOLD";
+
+    closeOpenLog(task.id, stageCode, `Interrupted: ${emp.name} went offline`);
     emp.activeTaskId = null;
     emp.status = "Available";
     emp.shiftState = "Off Shift";
 
     task.assignedEmployeeId = null;
-    task.status = "Pending";
-    tryStartFolding(task, true);
+    if (stageCode === "SORT") tryStartSorting(task, true);
+    else if (stageCode === "FOLD") tryStartFolding(task, true);
+    else tryStartPacking(task, null, true);
 
     saveState();
     render();
@@ -946,8 +1345,7 @@
       if (task) {
         closeOpenLog(task.id, stage, `Breakdown: ${machine.name} Out of Service`);
         task.assignedMachineId = null;
-        task.status = "Pending";
-        showToast(`${machine.name} broke down! Reassigning Task #${task.id}.`, "warning");
+        showToast(`${machine.name} broke down! Reassigning Load #${task.id}.`, "warning");
         if (stage === "WASH") tryStartWashing(task, true);
         else tryStartDrying(task, true);
       }
@@ -967,15 +1365,28 @@
   }
 
   function getOrderStageTotals(order) {
-    const totals = { WASH: 0, DRY: 0, FOLD: 0 };
+    const totals = { SORT: order.sortDurationMs || 0, WASH: 0, DRY: 0, FOLD: 0, PACK: 0 };
     order.taskIds.forEach((tid) => {
       const t = getTask(tid);
       if (!t || !t.stageHistory) return;
       totals.WASH += t.stageHistory.WASH || 0;
       totals.DRY += t.stageHistory.DRY || 0;
       totals.FOLD += t.stageHistory.FOLD || 0;
+      totals.PACK += t.stageHistory.PACK || 0;
     });
     return totals;
+  }
+
+  function getOrderStatusSummary(order) {
+    const orderTasks = order.taskIds.map((id) => getTask(id)).filter(Boolean);
+    if (orderTasks.length === 0) return { label: "Received", rank: 1, isReady: false };
+    if (orderTasks.every((t) => t.status === "Ready")) {
+      return { label: "Ready", rank: 7, isReady: true };
+    }
+    const minRank = Math.min(...orderTasks.map((t) => STATUS_RANK[t.status] || 1));
+    const stageName =
+      Object.keys(STATUS_RANK).find((k) => STATUS_RANK[k] === minRank) || "Received";
+    return { label: stageName, rank: minRank, isReady: false };
   }
 
   function openReceiptModal(orderNumber) {
@@ -983,7 +1394,11 @@
     if (!order) return;
     const baseAmount = order.totalKg * PRICE_PER_KG;
     const totals = getOrderStageTotals(order);
-    const totalStepMs = totals.WASH + totals.DRY + totals.FOLD;
+    const totalStepMs = totals.SORT + totals.WASH + totals.DRY + totals.FOLD + totals.PACK;
+    const sortedByEmp = order.sortedByEmployeeId ? getEmployee(order.sortedByEmployeeId) : null;
+    const orderTasks = order.taskIds.map((id) => getTask(id)).filter(Boolean);
+    const foundItemsList = orderTasks.map((t) => t.itemsFound).filter(Boolean);
+    const stainNotesList = orderTasks.map((t) => t.stainsDamage).filter(Boolean);
 
     receiptBody.innerHTML = `
       <div class="receipt-center">
@@ -994,15 +1409,20 @@
       <div class="receipt-row"><span>Order No:</span><strong>${escapeHtml(order.orderNumber)} ${order.isRush ? "(RUSH)" : ""}</strong></div>
       <div class="receipt-row"><span>Customer:</span><strong>${escapeHtml(order.customerName)} (Order #${order.customerOrderSeq || 1})</strong></div>
       <div class="receipt-row"><span>Date:</span><span>${formatDateTime(order.createdAt)}</span></div>
+      ${sortedByEmp ? `<div class="receipt-row"><span>Sorted By:</span><span>${escapeHtml(sortedByEmp.name)}</span></div>` : ""}
       <div class="receipt-line"></div>
       <div class="receipt-row"><span>Service:</span><span>${escapeHtml(order.title)}</span></div>
       <div class="receipt-row"><span>Weight (${order.totalLoads} load${order.totalLoads > 1 ? "s" : ""}):</span><span>${order.totalKg} kg x ${formatPeso(PRICE_PER_KG)}</span></div>
       <div class="receipt-row"><span>Laundry Subtotal:</span><span>${formatPeso(baseAmount)}</span></div>
       ${order.addonFee > 0 ? `<div class="receipt-row"><span>Add-on / Rush Fee:</span><span>${formatPeso(order.addonFee)}</span></div>` : ""}
+      ${foundItemsList.length > 0 ? `<div class="found-item-alert">⚠ RETURN AT PICKUP: ${escapeHtml(foundItemsList.join("; "))}</div>` : ""}
+      ${stainNotesList.length > 0 ? `<div class="stain-note-box">Inspection Note: ${escapeHtml(stainNotesList.join("; "))}</div>` : ""}
       <div class="receipt-line"></div>
-      <div class="receipt-row"><span>Washing Duration:</span><span>${totals.WASH > 0 ? formatDuration(totals.WASH) : "Pending"}</span></div>
-      <div class="receipt-row"><span>Drying Duration:</span><span>${totals.DRY > 0 ? formatDuration(totals.DRY) : "Pending"}</span></div>
-      <div class="receipt-row"><span>Folding Duration:</span><span>${totals.FOLD > 0 ? formatDuration(totals.FOLD) : "Pending"}</span></div>
+      <div class="receipt-row"><span>Sorting (3m):</span><span>${totals.SORT > 0 ? formatDuration(totals.SORT) : "Pending"}</span></div>
+      <div class="receipt-row"><span>Washing (50m):</span><span>${totals.WASH > 0 ? formatDuration(totals.WASH) : "Pending"}</span></div>
+      <div class="receipt-row"><span>Drying (40m):</span><span>${totals.DRY > 0 ? formatDuration(totals.DRY) : "Pending"}</span></div>
+      <div class="receipt-row"><span>Folding (25m):</span><span>${totals.FOLD > 0 ? formatDuration(totals.FOLD) : "Pending"}</span></div>
+      <div class="receipt-row"><span>Packing (5m):</span><span>${totals.PACK > 0 ? formatDuration(totals.PACK) : "Pending"}</span></div>
       <div class="receipt-row"><span>Total Activity Time:</span><strong>${totalStepMs > 0 ? formatDuration(totalStepMs) : "In Progress"}</strong></div>
       <div class="receipt-line"></div>
       <div class="receipt-row"><strong>TOTAL:</strong><strong>${formatPeso(order.totalPrice)}</strong></div>
@@ -1042,7 +1462,7 @@
   // Supervisor Manual Override
   function openOverrideModal(taskId) {
     const task = getTask(taskId);
-    if (!task || task.status === "Completed" || task.status === "Pending") return;
+    if (!task || task.status === "Ready" || task.status === "Received") return;
 
     overrideTargetTaskId = task.id;
     overrideTaskInfo.textContent = `${task.orderNumber} (#${task.id}): "${task.title}" (Stage: ${task.status})`;
@@ -1101,8 +1521,10 @@
       newMachine.dailyUsageCount += 1;
 
       addLog(task, stage, task.assignedEmployeeId, newMachine.id, `Manual Override: ${reason}`);
-      showToast(`Task #${task.id} moved to ${newMachine.name}.`, "success");
-    } else if (task.status === "Folding/Packing") {
+      showToast(`Load #${task.id} moved to ${newMachine.name}.`, "success");
+    } else {
+      const stageMap = { Sorting: "SORT", Folding: "FOLD", Packing: "PACK" };
+      const stageCode = stageMap[task.status] || "FOLD";
       const newEmp = getEmployee(overrideEmployeeSelect.value);
       const oldEmp = getEmployee(task.assignedEmployeeId);
       if (!newEmp || newEmp.id === oldEmp?.id) {
@@ -1111,7 +1533,7 @@
       }
 
       if (oldEmp) {
-        closeOpenLog(task.id, "FOLD", `Overridden to ${newEmp.name}: ${reason}`);
+        closeOpenLog(task.id, stageCode, `Overridden to ${newEmp.name}: ${reason}`);
         oldEmp.activeTaskId = null;
         oldEmp.status = "Available";
       }
@@ -1119,10 +1541,11 @@
       if (newEmp.activeTaskId) {
         const displaced = getTask(newEmp.activeTaskId);
         if (displaced) {
-          closeOpenLog(displaced.id, "FOLD", "Displaced by supervisor override");
+          const dispCode = stageMap[displaced.status] || "FOLD";
+          closeOpenLog(displaced.id, dispCode, "Displaced by supervisor override");
           displaced.assignedEmployeeId = null;
-          displaced.status = "Pending";
-          enqueue(state.employeeQueue, displaced.id, "FOLD", true);
+          displaced.status = "Received";
+          enqueue(state.employeeQueue, displaced.id, dispCode, true);
         }
         newEmp.activeTaskId = null;
         newEmp.status = "Available";
@@ -1131,13 +1554,13 @@
       if (newEmp.shiftState !== "On Shift") newEmp.shiftState = "On Shift";
 
       task.assignedEmployeeId = newEmp.id;
-      startTaskStageTimer(task, "FOLD");
+      startTaskStageTimer(task, stageCode);
       newEmp.status = "Unavailable";
       newEmp.activeTaskId = task.id;
       newEmp.dailyTaskCount += 1;
 
-      addLog(task, "FOLD", newEmp.id, null, `Manual Override: ${reason}`);
-      showToast(`Notification to ${newEmp.name}: Task #${task.id} reassigned to you.`, "success");
+      addLog(task, stageCode, newEmp.id, null, `Manual Override: ${reason}`);
+      showToast(`Notification to ${newEmp.name}: Task #${task.id} (${task.status}) reassigned to you.`, "success");
     }
 
     overrideModal.classList.add("hidden");
@@ -1173,13 +1596,6 @@
     return cmp * dir;
   }
 
-  function getOrderStatusRank(order) {
-    const orderTasks = order.taskIds.map((id) => getTask(id)).filter(Boolean);
-    if (orderTasks.length === 0) return 1;
-    if (orderTasks.every((t) => t.status === "Completed")) return 5;
-    return Math.min(...orderTasks.map((t) => STATUS_RANK[t.status] || 1));
-  }
-
   // Live 1-Second Tick
   function tick() {
     const now = Date.now();
@@ -1192,13 +1608,12 @@
         task.activeStageTimer.alertedTimeUp = true;
         stateChanged = true;
         showToast(
-          `⏰ Time Up! ${task.orderNumber} (#${task.id}) finished target ${task.status} time. Click Done when ready.`,
+          `⏰ Time Up! ${task.orderNumber} (#${task.id}) reached its ${task.status} target time.`,
           "warning"
         );
       }
     });
 
-    // Update live timer badges on cards
     document.querySelectorAll("[data-live-timer-task]").forEach((badge) => {
       const task = getTask(badge.dataset.liveTimerTask);
       if (!task || !task.activeStageTimer) return;
@@ -1209,7 +1624,6 @@
       if (card) card.classList.toggle("is-overdue", info.isOverdue);
     });
 
-    // Update live timer pills in the floor strip
     document.querySelectorAll("[data-floor-timer-task]").forEach((span) => {
       const task = getTask(span.dataset.floorTimerTask);
       if (!task || !task.activeStageTimer) return;
@@ -1260,17 +1674,20 @@
     ordersSortDir.textContent = o.dir === "asc" ? "↑ Asc (1→5)" : "↓ Desc (5→1)";
     btnGroupCustomer.classList.toggle("btn-active-toggle", Boolean(o.groupByCustomer));
     btnWallboardToggle.classList.toggle("btn-active-toggle", Boolean(state.wallboardMode));
-    btnWallboardToggle.textContent = state.wallboardMode ? "✓ 3-Column Wallboard" : "3-Column Wallboard";
+    btnWallboardToggle.textContent = state.wallboardMode ? "✓ Live Wallboard" : "Live Wallboard";
   }
 
   // Rendering: Sidebar & Live Shop Floor Strip
   function renderSidebarAndFloor() {
-    if (state.taskFilter === "all") state.taskFilter = "Washing";
-    countPending.textContent = state.tasks.filter((t) => t.status === "Pending").length;
+    if (!STATUS_RANK[state.taskFilter]) state.taskFilter = "Sorting";
+
+    countReceived.textContent = state.tasks.filter((t) => t.status === "Received").length;
+    countSorting.textContent = state.tasks.filter((t) => t.status === "Sorting").length;
     countWashing.textContent = state.tasks.filter((t) => t.status === "Washing").length;
     countDrying.textContent = state.tasks.filter((t) => t.status === "Drying").length;
-    countFolding.textContent = state.tasks.filter((t) => t.status === "Folding/Packing").length;
-    countCompleted.textContent = state.tasks.filter((t) => t.status === "Completed").length;
+    countFolding.textContent = state.tasks.filter((t) => t.status === "Folding").length;
+    countPacking.textContent = state.tasks.filter((t) => t.status === "Packing").length;
+    countReady.textContent = state.tasks.filter((t) => t.status === "Ready").length;
 
     document.querySelectorAll("#sidebar-filters .step-pill").forEach((pill) => {
       pill.classList.toggle(
@@ -1279,32 +1696,43 @@
       );
     });
 
-    // Sidebar Active Batch Meter
-    const activeBatch = state.batches[state.batches.length - 1];
-    const used = activeBatch ? activeBatch.taskIds.length : 0;
-    const pct = Math.min(100, (used / MAX_LOADS_PER_BATCH) * 100);
-    sidebarBatches.innerHTML = `
-      <div class="batch-card ${used >= MAX_LOADS_PER_BATCH ? "is-full" : ""}">
-        <div class="batch-top">
-          <span>Batch #${activeBatch ? activeBatch.batchNumber : 1}</span>
-          <span>${used} / ${MAX_LOADS_PER_BATCH}</span>
-        </div>
-        <div class="batch-bar">
-          <div class="batch-bar-fill" style="width:${pct}%"></div>
-        </div>
-      </div>
-    `;
+    // Sidebar Category Batches Summary
+    if (state.batches.length === 0) {
+      sidebarBatches.innerHTML = `<div class="batch-card"><div class="batch-top"><span>No Sorted Batches</span><span>0 / 10</span></div></div>`;
+    } else {
+      const latestByCat = new Map();
+      state.batches.forEach((b) => latestByCat.set(b.category, b));
+      sidebarBatches.innerHTML = [...latestByCat.values()]
+        .slice(-3)
+        .map((b) => {
+          const used = b.taskIds.length;
+          const pct = Math.min(100, (used / MAX_LOADS_PER_BATCH) * 100);
+          return `
+            <div class="batch-card ${used >= MAX_LOADS_PER_BATCH ? "is-full" : ""}" style="margin-bottom:6px;">
+              <div class="batch-top">
+                <span>${escapeHtml(b.category)} #${b.batchNumber}</span>
+                <span>${used} / ${MAX_LOADS_PER_BATCH}</span>
+              </div>
+              <div class="batch-bar">
+                <div class="batch-bar-fill" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
 
     // Live Shop Floor Strip
     const staffPills = state.employees
       .map((emp) => {
+        const activeTask = emp.activeTaskId ? getTask(emp.activeTaskId) : null;
         let cls = emp.status === "Available" ? "fp-free" : "fp-busy";
-        let stateLabel = emp.status === "Available" ? "Free" : "Folding";
+        let stateLabel = emp.status === "Available" ? "Free" : activeTask ? activeTask.status : "Busy";
         if (emp.shiftState !== "On Shift") {
           cls = "fp-out";
           stateLabel = emp.shiftState;
         }
-        return `<span class="floor-pill ${cls}" data-goto-view="employees" title="${escapeHtml(emp.name)}">E${emp.id}: ${stateLabel}</span>`;
+        return `<span class="floor-pill ${cls}" data-goto-view="employees" title="${escapeHtml(emp.name)}">E${emp.id}: ${escapeHtml(stateLabel)}</span>`;
       })
       .join("");
 
@@ -1341,12 +1769,14 @@
     const emp = task.assignedEmployeeId ? getEmployee(task.assignedEmployeeId) : null;
     const machine = task.assignedMachineId ? getMachine(task.assignedMachineId) : null;
 
-    let accentClass = "accent-pending";
+    let accentClass = "accent-received";
     let pillClass = "pill-bg-pending";
-    if (task.status === "Washing") { accentClass = "accent-washing"; pillClass = "pill-bg-washing"; }
+    if (task.status === "Sorting") { accentClass = "accent-sorting"; pillClass = "pill-bg-sorting"; }
+    else if (task.status === "Washing") { accentClass = "accent-washing"; pillClass = "pill-bg-washing"; }
     else if (task.status === "Drying") { accentClass = "accent-drying"; pillClass = "pill-bg-drying"; }
-    else if (task.status === "Folding/Packing") { accentClass = "accent-folding"; pillClass = "pill-bg-folding"; }
-    else if (task.status === "Completed") { accentClass = "accent-completed"; pillClass = "pill-bg-completed"; }
+    else if (task.status === "Folding") { accentClass = "accent-folding"; pillClass = "pill-bg-folding"; }
+    else if (task.status === "Packing") { accentClass = "accent-packing"; pillClass = "pill-bg-packing"; }
+    else if (task.status === "Ready") { accentClass = "accent-ready"; pillClass = "pill-bg-completed"; }
 
     const timerInfo = task.activeStageTimer ? formatLiveStageTimer(task.activeStageTimer) : null;
     const timerHtml = timerInfo
@@ -1355,11 +1785,21 @@
 
     let resourceText = "Waiting in Queue";
     if (machine) resourceText = machine.name;
-    else if (task.status === "Folding/Packing" && emp) resourceText = `${emp.name} (Folding)`;
-    else if (task.status === "Completed") resourceText = `Completed at ${formatTime(task.completedAt)}`;
+    else if (emp && ["Sorting", "Folding", "Packing"].includes(task.status)) resourceText = `${emp.name} (${task.status})`;
+    else if (task.status === "Ready") resourceText = `Ready at ${formatTime(task.completedAt)}`;
 
     let actionsHtml = "";
-    if (task.status === "Washing" && machine) {
+    if (task.status === "Sorting" && emp) {
+      actionsHtml = `
+        <div class="ticket-actions">
+          <button class="btn btn-gradient btn-full" data-action="open-sorting" data-task="${task.id}">✂ Open Sorting Station &amp; Split Loads</button>
+          <div class="ticket-secondary-row">
+            <button class="btn btn-soft btn-small" data-action="override" data-task="${task.id}">Reassign Staff</button>
+            <button class="btn btn-outline-danger btn-small" data-action="offline" data-emp="${emp.id}">Staff Offline</button>
+          </div>
+        </div>
+      `;
+    } else if (task.status === "Washing" && machine) {
       actionsHtml = `
         <div class="ticket-actions">
           <button class="btn btn-success btn-full" data-action="finish-machine" data-machine="${machine.id}">✓ Done Washing &rarr; Send to Dry</button>
@@ -1379,17 +1819,27 @@
           </div>
         </div>
       `;
-    } else if (task.status === "Folding/Packing" && emp) {
+    } else if (task.status === "Folding" && emp) {
       actionsHtml = `
         <div class="ticket-actions">
-          <button class="btn btn-success btn-full" data-action="complete" data-emp="${emp.id}">✓ Complete Folding &amp; Pack</button>
+          <button class="btn btn-success btn-full" data-action="complete" data-emp="${emp.id}">✓ Done Folding &rarr; Start Packing</button>
           <div class="ticket-secondary-row">
             <button class="btn btn-soft btn-small" data-action="override" data-task="${task.id}">Reassign Staff</button>
             <button class="btn btn-outline-danger btn-small" data-action="offline" data-emp="${emp.id}">Staff Offline</button>
           </div>
         </div>
       `;
-    } else if (task.status === "Pending" && !task.isRush) {
+    } else if (task.status === "Packing" && emp) {
+      actionsHtml = `
+        <div class="ticket-actions">
+          <button class="btn btn-success btn-full" data-action="complete" data-emp="${emp.id}">✓ Complete Packing &rarr; Mark Ready</button>
+          <div class="ticket-secondary-row">
+            <button class="btn btn-soft btn-small" data-action="override" data-task="${task.id}">Reassign Staff</button>
+            <button class="btn btn-outline-danger btn-small" data-action="offline" data-emp="${emp.id}">Staff Offline</button>
+          </div>
+        </div>
+      `;
+    } else if (task.status === "Received" && !task.isRush) {
       actionsHtml = `
         <div class="ticket-actions">
           <button class="btn btn-soft btn-full btn-small" data-action="make-rush" data-order="${escapeHtml(task.orderNumber)}">Promote to Rush (+₱150)</button>
@@ -1397,34 +1847,40 @@
       `;
     }
 
-    const hist = task.stageHistory || { WASH: 0, DRY: 0, FOLD: 0 };
+    const hist = task.stageHistory || {};
     const histChips = [];
+    if (hist.SORT > 0) histChips.push(`<span class="duration-chip">Sort: ${formatDuration(hist.SORT)}</span>`);
     if (hist.WASH > 0) histChips.push(`<span class="duration-chip">Wash: ${formatDuration(hist.WASH)}</span>`);
     if (hist.DRY > 0) histChips.push(`<span class="duration-chip">Dry: ${formatDuration(hist.DRY)}</span>`);
     if (hist.FOLD > 0) histChips.push(`<span class="duration-chip">Fold: ${formatDuration(hist.FOLD)}</span>`);
+    if (hist.PACK > 0) histChips.push(`<span class="duration-chip">Pack: ${formatDuration(hist.PACK)}</span>`);
 
     return `
       <article class="task-card ${accentClass} ${timerInfo && timerInfo.isOverdue ? "is-overdue" : ""}">
         <div>
-          <!-- Zone 1: Claim-Tag Header -->
           <div class="ticket-header">
             <div>
               <div class="ticket-order-meta">
                 <span class="ticket-order-no">${escapeHtml(task.orderNumber)}</span>
                 <span class="customer-seq-badge">Order #${task.customerOrderSeq || 1}</span>
+                ${task.isSortedLoad && task.category ? `<span class="cat-tag ${categoryCssClass(task.category)}">${escapeHtml(task.category)}</span>` : ""}
                 ${task.isRush ? `<span class="rush-badge">RUSH</span>` : ""}
               </div>
               <div class="ticket-customer">${escapeHtml(task.customerName)}</div>
             </div>
-            <span class="price-badge">${formatPeso(task.loadPrice)}</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              ${task.photoDataUrl ? `<img src="${task.photoDataUrl}" alt="Load photo" class="sort-photo-thumb" data-view-photo="${task.photoDataUrl}" title="View inspection photo" />` : ""}
+              <span class="price-badge">${formatPeso(task.loadPrice)}</span>
+            </div>
           </div>
 
           <div style="margin-top:8px;">
             <div class="ticket-service">#${task.id} — ${escapeHtml(task.title)}</div>
             <div class="ticket-notes">${escapeHtml(task.details)}</div>
+            ${task.itemsFound ? `<div class="found-item-alert">⚠ Pocket Item Found: ${escapeHtml(task.itemsFound)}</div>` : ""}
+            ${task.stainsDamage ? `<div class="stain-note-box">Note: ${escapeHtml(task.stainsDamage)}</div>` : ""}
           </div>
 
-          <!-- Zone 2: Assignment & Live Timer Highlight Box -->
           <div class="ticket-assign-box" style="margin-top:10px;">
             <div class="ticket-assign-top">
               <div class="ticket-resource">
@@ -1435,14 +1891,23 @@
               ${timerHtml}
             </div>
             <div class="ticket-load-row">
-              <span>Load <strong>${task.loadNumber}/${task.totalLoads}</strong> • <strong>${task.loadKg} kg</strong></span>
-              <span class="batch-badge">Batch #${task.batchNumber || 1} (${task.slotInBatch || 1}/10)</span>
+              <span>
+                ${
+                  task.isPreSortBundle
+                    ? `Unsorted Bundle • <strong>${task.loadKg} kg</strong>`
+                    : `Load <strong>${task.loadNumber}/${task.totalLoads}</strong> • <strong>${task.loadKg} kg</strong> (${task.itemCount || "—"} pcs)`
+                }
+              </span>
+              ${
+                task.batchLabel
+                  ? `<span class="batch-badge">${escapeHtml(task.batchLabel)}</span>`
+                  : `<span class="batch-badge">Washers Locked Until Sorted</span>`
+              }
             </div>
             ${histChips.length > 0 ? `<div class="duration-chips">${histChips.join("")}</div>` : ""}
           </div>
         </div>
 
-        <!-- Zone 3: Safe Primary & Secondary Actions -->
         ${actionsHtml}
       </article>
     `;
@@ -1457,8 +1922,9 @@
       task.details.toLowerCase().includes(query) ||
       task.orderNumber.toLowerCase().includes(query) ||
       task.customerName.toLowerCase().includes(query) ||
+      (task.category && task.category.toLowerCase().includes(query)) ||
+      (task.batchLabel && task.batchLabel.toLowerCase().includes(query)) ||
       String(task.id).includes(query) ||
-      `batch #${task.batchNumber}`.includes(query) ||
       (emp && emp.name.toLowerCase().includes(query)) ||
       (m && m.name.toLowerCase().includes(query))
     );
@@ -1469,16 +1935,19 @@
     const sortCfg = state.sortSettings.board;
 
     if (state.wallboardMode) {
-      boardHeading.textContent = "Shop Wallboard";
-      boardSubtitle.textContent = "Live side-by-side view of Washing, Drying, and Folding stages";
+      boardHeading.textContent = "Live Shop Wallboard";
+      boardSubtitle.textContent = "Side-by-side live view: Sorting → Washing → Drying → Folding → Packing";
       btnOpenCreate.classList.remove("hidden");
       tasksGrid.classList.add("hidden");
       wallboardGrid.classList.remove("hidden");
+      wallboardGrid.classList.add("wallboard-5");
 
       const stages = [
-        { status: "Washing", title: "1. Wash (Washers 1–4)", pill: "pill-cyan" },
-        { status: "Drying", title: "2. Dry (Dryers 1–4)", pill: "pill-orange" },
-        { status: "Folding/Packing", title: "3. Folding (Staff 1–3)", pill: "pill-teal" },
+        { status: "Sorting", title: "1. Sorting (3m)", pill: "pill-indigo" },
+        { status: "Washing", title: "2. Washing (50m)", pill: "pill-cyan" },
+        { status: "Drying", title: "3. Drying (40m)", pill: "pill-orange" },
+        { status: "Folding", title: "4. Folding (25m)", pill: "pill-teal" },
+        { status: "Packing", title: "5. Packing (5m)", pill: "pill-indigo" },
       ];
 
       wallboardGrid.innerHTML = stages
@@ -1497,7 +1966,7 @@
                 ${
                   items.length > 0
                     ? items.map(renderTaskCard).join("")
-                    : `<div class="empty-state" style="padding:22px;">No loads in ${escapeHtml(st.status)}</div>`
+                    : `<div class="empty-state" style="padding:20px;">No items in ${escapeHtml(st.status)}</div>`
                 }
               </div>
             </section>
@@ -1511,17 +1980,22 @@
     wallboardGrid.classList.add("hidden");
 
     const headerMap = {
-      Washing: { title: "Wash", sub: "Assigned to Washer 1–4" },
-      Drying: { title: "Dry", sub: "Assigned to Dryer 1–4" },
-      "Folding/Packing": { title: "Folding", sub: "Assigned to Employee 1–3" },
-      Pending: { title: "Pending", sub: "Waiting in FCFS Queue" },
-      Completed: { title: "Completed", sub: "Finished laundry loads" },
+      Received: { title: "Received", sub: "Orders waiting in FCFS queue for Sorting or Washers" },
+      Sorting: { title: "Sorting", sub: "Staff split clothes by category, log stains/pocket items & unlock Washers (3 min)" },
+      Washing: { title: "Washing", sub: "Sorted category loads running in Washers 1–4 (50 min)" },
+      Drying: { title: "Drying", sub: "Washed loads running in Dryers 1–4 (40 min)" },
+      Folding: { title: "Folding", sub: "Dried loads assigned to Staff 1–3 (25 min)" },
+      Packing: { title: "Packing", sub: "Final bagging & tagging by Staff 1–3 (5 min)" },
+      Ready: { title: "Ready", sub: "Packed loads ready for customer pickup" },
     };
-    const meta = headerMap[state.taskFilter] || headerMap.Washing;
+    const meta = headerMap[state.taskFilter] || headerMap.Sorting;
     boardHeading.textContent = meta.title;
     boardSubtitle.textContent = meta.sub;
 
-    btnOpenCreate.classList.toggle("hidden", state.taskFilter !== "Washing");
+    btnOpenCreate.classList.toggle(
+      "hidden",
+      state.taskFilter !== "Sorting" && state.taskFilter !== "Received"
+    );
 
     const filtered = state.tasks.filter(
       (task) => task.status === state.taskFilter && matchesSearchQuery(task, query)
@@ -1532,7 +2006,7 @@
     );
 
     if (sorted.length === 0) {
-      tasksGrid.innerHTML = `<div class="empty-state">No tasks in <strong>${escapeHtml(meta.title)}</strong> right now.</div>`;
+      tasksGrid.innerHTML = `<div class="empty-state">No loads in <strong>${escapeHtml(meta.title)}</strong> right now.</div>`;
       return;
     }
     tasksGrid.innerHTML = sorted.map(renderTaskCard).join("");
@@ -1564,16 +2038,20 @@
                 ? `
               <div class="active-task-box">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                  <span><strong>Folding:</strong> ${escapeHtml(activeTask.orderNumber)} (#${activeTask.id}) — ${escapeHtml(activeTask.customerName)}</span>
+                  <span><strong>${escapeHtml(activeTask.status)}:</strong> ${escapeHtml(activeTask.orderNumber)} (#${activeTask.id}) — ${escapeHtml(activeTask.customerName)}</span>
                   ${timerInfo ? `<span class="timer-badge ${timerInfo.isOverdue ? "is-overdue" : ""}" data-live-timer-task="${activeTask.id}">${timerInfo.text}</span>` : ""}
                 </div>
                 <div class="card-actions-bar">
-                  <button class="btn btn-success btn-small" data-action="complete" data-emp="${emp.id}">✓ Complete Task</button>
+                  ${
+                    activeTask.status === "Sorting"
+                      ? `<button class="btn btn-gradient btn-small" data-action="open-sorting" data-task="${activeTask.id}">✂ Open Sorting Station</button>`
+                      : `<button class="btn btn-success btn-small" data-action="complete" data-emp="${emp.id}">✓ Complete ${escapeHtml(activeTask.status)}</button>`
+                  }
                   <button class="btn btn-outline-danger btn-small" data-action="offline" data-emp="${emp.id}">Go Offline Mid-Task</button>
                 </div>
               </div>
             `
-                : `<div class="empty-state" style="padding:14px;">Available for loading or folding</div>`
+                : `<div class="empty-state" style="padding:14px;">Available for Sorting, Loading, Folding, or Packing</div>`
             }
             <div class="employee-controls">
               <label for="shift-${emp.id}">Shift / Break State:</label>
@@ -1594,25 +2072,21 @@
     let tileClass = "tile-available";
     let pillClass = "pill-tile-available";
     let label = "Available";
-    let iconColor = "#475569";
 
     if (m.status === "In Use") {
       if (m.type === "Washer") {
         tileClass = "tile-washing";
         pillClass = "pill-tile-washing";
         label = "Washing";
-        iconColor = "#1d4ed8";
       } else {
         tileClass = "tile-drying";
         pillClass = "pill-tile-drying";
         label = "Drying";
-        iconColor = "#c2410c";
       }
     } else if (m.status === "Out of Service") {
       tileClass = "tile-out";
       pillClass = "pill-tile-out";
       label = "Out of Service";
-      iconColor = "#be123c";
     }
 
     const timerInfo = task && task.activeStageTimer ? formatLiveStageTimer(task.activeStageTimer) : null;
@@ -1629,7 +2103,7 @@
         ${
           m.status === "In Use" && task
             ? `
-          <div class="task-id-label"><strong>${escapeHtml(task.orderNumber)}</strong> • ${escapeHtml(task.customerName)} (${task.loadKg} kg)</div>
+          <div class="task-id-label"><strong>${escapeHtml(task.orderNumber)}</strong> • ${escapeHtml(task.customerName)} (${task.loadKg} kg ${escapeHtml(task.category || "")})</div>
           ${timerInfo ? `<span class="timer-badge ${timerInfo.isOverdue ? "is-overdue" : ""}" data-live-timer-task="${task.id}">${timerInfo.text}</span>` : ""}
           <div class="card-actions-bar" style="justify-content:center; width:100%;">
             <button class="btn btn-success btn-small" data-action="finish-machine" data-machine="${m.id}">✓ Done</button>
@@ -1664,6 +2138,7 @@
       return `<div class="empty-state" style="padding:18px;">${emptyText}</div>`;
     }
 
+    const stageRank = { SORT: 1, WASH: 2, DRY: 3, FOLD: 4, PACK: 5 };
     const sortCfg = state.sortSettings.queue;
     const mapped = arr
       .map((entry, execIdx) => ({
@@ -1674,21 +2149,19 @@
       .filter((x) => Boolean(x.task));
 
     const sorted = [...mapped].sort((x, y) =>
-      compareItems(x.task, y.task, sortCfg.by, sortCfg.dir, () =>
-        x.entry.stage === "WASH" ? 1 : x.entry.stage === "DRY" ? 2 : 3
-      )
+      compareItems(x.task, y.task, sortCfg.by, sortCfg.dir, () => stageRank[x.entry.stage] || 1)
     );
 
     return sorted
       .map(({ entry, execRank, task }) => {
         const isPriority = entry.priorityPosition === 0;
         return `
-          <div class="task-card ${isPriority ? "accent-priority" : "accent-pending"}">
+          <div class="task-card ${isPriority ? "accent-priority" : "accent-received"}">
             <div class="ticket-header">
               <span class="category-pill ${isPriority ? "pill-bg-priority" : "pill-bg-pending"}">
-                ${isPriority ? `Rush / Priority #${execRank}` : `Dispatch #${execRank}`}
+                ${isPriority ? `Rush / Priority #${execRank}` : `Dispatch #${execRank} (${entry.stage})`}
               </span>
-              <span class="batch-badge">Batch #${task.batchNumber || 1} (${task.slotInBatch || 1}/10)</span>
+              ${task.batchLabel ? `<span class="batch-badge">${escapeHtml(task.batchLabel)}</span>` : ""}
             </div>
             <div>
               <div class="task-id-label">${escapeHtml(task.orderNumber)} • Received ${formatTime(task.createdAt)}</div>
@@ -1713,45 +2186,62 @@
     dryerQueueCount.textContent = state.dryerQueue.length;
     employeeQueueCount.textContent = state.employeeQueue.length;
 
-    batchesStrip.innerHTML = state.batches
-      .map((b) => {
-        const used = b.taskIds.length;
-        const pct = Math.min(100, (used / MAX_LOADS_PER_BATCH) * 100);
-        const completedInBatch = b.taskIds.filter((tid) => getTask(tid)?.status === "Completed").length;
-        return `
-          <div class="batch-card ${used >= MAX_LOADS_PER_BATCH ? "is-full" : ""}">
-            <div class="batch-top">
-              <span>Batch #${b.batchNumber}</span>
-              <span>Loads: ${used} / ${MAX_LOADS_PER_BATCH}</span>
+    if (state.batches.length === 0) {
+      batchesStrip.innerHTML = `<div class="empty-state" style="padding:18px;">Category 10-load batches appear automatically once Sorting is marked complete.</div>`;
+    } else {
+      batchesStrip.innerHTML = state.batches
+        .map((b) => {
+          const used = b.taskIds.length;
+          const pct = Math.min(100, (used / MAX_LOADS_PER_BATCH) * 100);
+          const readyInBatch = b.taskIds.filter((tid) => getTask(tid)?.status === "Ready").length;
+          return `
+            <div class="batch-card ${used >= MAX_LOADS_PER_BATCH ? "is-full" : ""}">
+              <div class="batch-top">
+                <span><span class="cat-tag ${categoryCssClass(b.category)}">${escapeHtml(b.category)}</span> Batch #${b.batchNumber}</span>
+                <span>Loads: ${used} / ${MAX_LOADS_PER_BATCH}</span>
+              </div>
+              <div class="batch-bar">
+                <div class="batch-bar-fill" style="width:${pct}%"></div>
+              </div>
+              <div class="task-id-label">${readyInBatch}/${used} loads Ready</div>
             </div>
-            <div class="batch-bar">
-              <div class="batch-bar-fill" style="width:${pct}%"></div>
-            </div>
-            <div class="task-id-label">${completedInBatch}/${used} loads completed</div>
-          </div>
-        `;
-      })
-      .join("");
+          `;
+        })
+        .join("");
+    }
 
-    washerQueueList.innerHTML = renderQueueList(state.washerQueue, "No tasks waiting for a washer.");
-    dryerQueueList.innerHTML = renderQueueList(state.dryerQueue, "No tasks waiting for a dryer.");
-    employeeQueueList.innerHTML = renderQueueList(state.employeeQueue, "No tasks waiting for an employee.");
+    washerQueueList.innerHTML = renderQueueList(state.washerQueue, "No sorted loads waiting for a washer.");
+    dryerQueueList.innerHTML = renderQueueList(state.dryerQueue, "No washed loads waiting for a dryer.");
+    employeeQueueList.innerHTML = renderQueueList(state.employeeQueue, "No orders waiting for staff (Sort / Fold / Pack).");
   }
 
   function renderSingleOrderCard(order) {
     const orderTasks = order.taskIds.map((id) => getTask(id)).filter(Boolean);
-    const completedCount = orderTasks.filter((t) => t.status === "Completed").length;
-    const isReady = completedCount === orderTasks.length && orderTasks.length > 0;
+    const readyCount = orderTasks.filter((t) => t.status === "Ready").length;
+    const statusInfo = getOrderStatusSummary(order);
     const totals = getOrderStageTotals(order);
-    const batchesUsed = [...new Set(orderTasks.map((t) => t.batchNumber || 1))].map((n) => `Batch #${n}`).join(", ");
+    const batchesUsed = [...new Set(orderTasks.map((t) => t.batchLabel).filter(Boolean))].join(", ");
+    const foundItems = orderTasks.map((t) => t.itemsFound).filter(Boolean);
+    const stainNotes = orderTasks.map((t) => t.stainsDamage).filter(Boolean);
+    const sortedByEmp = order.sortedByEmployeeId ? getEmployee(order.sortedByEmployeeId) : null;
 
     const durationSummary = [];
+    if (totals.SORT > 0) durationSummary.push(`<span class="duration-chip">Sort: ${formatDuration(totals.SORT)}</span>`);
     if (totals.WASH > 0) durationSummary.push(`<span class="duration-chip">Wash: ${formatDuration(totals.WASH)}</span>`);
     if (totals.DRY > 0) durationSummary.push(`<span class="duration-chip">Dry: ${formatDuration(totals.DRY)}</span>`);
     if (totals.FOLD > 0) durationSummary.push(`<span class="duration-chip">Fold: ${formatDuration(totals.FOLD)}</span>`);
+    if (totals.PACK > 0) durationSummary.push(`<span class="duration-chip">Pack: ${formatDuration(totals.PACK)}</span>`);
+
+    let pillClass = "pill-bg-washing";
+    if (statusInfo.label === "Received") pillClass = "pill-bg-pending";
+    else if (statusInfo.label === "Sorting") pillClass = "pill-bg-sorting";
+    else if (statusInfo.label === "Drying") pillClass = "pill-bg-drying";
+    else if (statusInfo.label === "Folding") pillClass = "pill-bg-folding";
+    else if (statusInfo.label === "Packing") pillClass = "pill-bg-packing";
+    else if (statusInfo.isReady) pillClass = "pill-bg-completed";
 
     return `
-      <article class="task-card ${isReady ? "accent-completed" : "accent-washing"}">
+      <article class="task-card ${statusInfo.isReady ? "accent-ready" : statusInfo.label === "Sorting" ? "accent-sorting" : "accent-washing"}">
         <div>
           <div class="ticket-header">
             <div class="ticket-order-meta">
@@ -1764,18 +2254,21 @@
 
           <div class="ticket-customer">${escapeHtml(order.customerName)}</div>
           <div class="ticket-service">${escapeHtml(order.title)}</div>
+          ${foundItems.length > 0 ? `<div class="found-item-alert">⚠ Return Item at Pickup: ${escapeHtml(foundItems.join("; "))}</div>` : ""}
+          ${stainNotes.length > 0 ? `<div class="stain-note-box">Stains / Damage: ${escapeHtml(stainNotes.join("; "))}</div>` : ""}
 
           <div class="ticket-assign-box" style="margin-top:10px;">
             <div class="ticket-assign-top">
-              <span class="category-pill ${isReady ? "pill-bg-completed" : "pill-bg-washing"}">
-                ${isReady ? "✓ Ready for Pickup" : `${completedCount}/${orderTasks.length} Loads Done`}
+              <span class="category-pill ${pillClass}">
+                ${statusInfo.isReady ? "✓ Ready for Pickup" : `${statusInfo.label} (${readyCount}/${orderTasks.length} Ready)`}
               </span>
-              ${batchesUsed ? `<span class="batch-badge">${batchesUsed}</span>` : ""}
+              ${sortedByEmp ? `<span class="task-id-label">Sorted by ${escapeHtml(sortedByEmp.name)}</span>` : ""}
             </div>
             <div class="ticket-load-row">
-              <span><strong>${order.totalKg} kg</strong> (${order.totalLoads} load${order.totalLoads > 1 ? "s" : ""})</span>
+              <span><strong>${order.totalKg} kg</strong> (${order.isSorted ? `${order.totalLoads} sorted load${order.totalLoads > 1 ? "s" : ""}` : "Unsorted"})</span>
               <span>${formatTime(order.createdAt)}</span>
             </div>
+            ${batchesUsed ? `<div class="task-id-label">${escapeHtml(batchesUsed)}</div>` : ""}
             ${order.addonFee > 0 ? `<div class="task-id-label">Add-on / Rush Fee: ${formatPeso(order.addonFee)}</div>` : ""}
             ${durationSummary.length > 0 ? `<div class="duration-chips">${durationSummary.join("")}</div>` : ""}
           </div>
@@ -1791,7 +2284,7 @@
             </button>
           </div>
           ${
-            !order.isRush && !isReady
+            !order.isRush && !statusInfo.isReady
               ? `<button class="btn btn-soft btn-small btn-full" data-action="make-rush" data-order="${escapeHtml(order.orderNumber)}">Promote to Rush (+₱150)</button>`
               : ""
           }
@@ -1849,7 +2342,7 @@
     }
 
     const sortedOrders = [...state.orders].sort((a, b) =>
-      compareItems(a, b, sortCfg.by, sortCfg.dir, getOrderStatusRank)
+      compareItems(a, b, sortCfg.by, sortCfg.dir, (o) => getOrderStatusSummary(o).rank)
     );
     ordersGrid.innerHTML = sortedOrders.map(renderSingleOrderCard).join("");
   }
@@ -1864,7 +2357,7 @@
       <div class="kpi-card">
         <span class="kpi-label">Total Orders &amp; Batches</span>
         <span class="kpi-value">${totalOrders} Orders</span>
-        <span class="kpi-sub">${state.tasks.length} loads across ${state.batches.length} batch(es)</span>
+        <span class="kpi-sub">${state.batches.length} category batch(es)</span>
       </div>
       <div class="kpi-card" style="border-top-color:var(--cyan);">
         <span class="kpi-label">Total Weight Processed</span>
@@ -2103,17 +2596,14 @@
   taskForm.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!customerNameInput.value.trim() || !taskTitleInput.value.trim() || !taskDetailsInput.value.trim()) return;
-    createOrderAndScheduleTasks(
+    createOrderAndScheduleSorting(
       customerNameInput.value,
       taskTitleInput.value,
       taskDetailsInput.value,
       taskKgInput.value,
       addonFeeInput.value,
       isRushCheckbox.checked,
-      createdBySelect.value,
-      targetWashInput.value,
-      targetDryInput.value,
-      targetFoldInput.value
+      createdBySelect.value
     );
     customerNameInput.value = "";
     taskTitleInput.value = "";
@@ -2125,11 +2615,82 @@
     closeCreateModal();
   });
 
+  // Sorting Modal Event Listeners
+  sortingLoadsContainer.addEventListener("input", (e) => {
+    const field = e.target.dataset.sortField;
+    if (!field) return;
+    const idx = Number(e.target.dataset.idx);
+    if (!sortingModalRows[idx]) return;
+    sortingModalRows[idx][field] =
+      field === "kg" || field === "itemCount" ? Number(e.target.value) : e.target.value;
+    updateSortingWeightValidation();
+  });
+
+  sortingLoadsContainer.addEventListener("change", async (e) => {
+    if (e.target.dataset.sortField === "category") {
+      const idx = Number(e.target.dataset.idx);
+      if (sortingModalRows[idx]) sortingModalRows[idx].category = e.target.value;
+      return;
+    }
+    if (e.target.dataset.sortPhoto !== undefined) {
+      const idx = Number(e.target.dataset.sortPhoto);
+      const file = e.target.files && e.target.files[0];
+      if (file && sortingModalRows[idx]) {
+        sortingModalRows[idx].photoDataUrl = await compressPhotoFile(file);
+        renderSortingModalRows();
+      }
+    }
+  });
+
+  sortingLoadsContainer.addEventListener("click", (e) => {
+    const rmBtn = e.target.closest("[data-remove-sort-row]");
+    if (rmBtn) {
+      const idx = Number(rmBtn.dataset.removeSortRow);
+      if (sortingModalRows.length > 1) {
+        sortingModalRows.splice(idx, 1);
+        renderSortingModalRows();
+      }
+    }
+  });
+
+  document.getElementById("btn-add-sort-load").addEventListener("click", () => {
+    const task = getTask(activeSortingTaskId);
+    const target = task ? Number(task.orderTotalKg) : 6;
+    const allocated = sortingModalRows.reduce((s, r) => s + (Number(r.kg) || 0), 0);
+    const rem = Math.max(0.5, Math.min(MAX_KG_PER_LOAD, Number((target - allocated).toFixed(2)) || 1));
+    sortingModalRows.push({
+      category: "Colors",
+      kg: rem,
+      itemCount: Math.max(1, Math.round(rem * 3)),
+      stainsDamage: "",
+      itemsFound: "",
+      photoDataUrl: "",
+    });
+    renderSortingModalRows();
+  });
+
+  document.getElementById("btn-close-sorting").addEventListener("click", saveSortingDraftAndClose);
+  document.getElementById("btn-cancel-sorting").addEventListener("click", saveSortingDraftAndClose);
+  document.getElementById("btn-confirm-sorting").addEventListener("click", confirmSortingComplete);
+
+  // Photo Lightbox Modal
+  document.getElementById("btn-close-photo").addEventListener("click", () => {
+    photoModal.classList.add("hidden");
+  });
+
   document.addEventListener("click", (e) => {
+    const photoEl = e.target.closest("[data-view-photo]");
+    if (photoEl) {
+      photoModalImg.src = photoEl.dataset.viewPhoto;
+      photoModal.classList.remove("hidden");
+      return;
+    }
+
     const btn = e.target.closest("button[data-action]");
     if (!btn) return;
     const action = btn.dataset.action;
-    if (action === "complete") completeFoldingTask(Number(btn.dataset.emp));
+    if (action === "open-sorting") openSortingModal(Number(btn.dataset.task));
+    else if (action === "complete") completeEmployeeActiveStage(Number(btn.dataset.emp));
     else if (action === "offline") handleEmployeeOfflineMidTask(Number(btn.dataset.emp));
     else if (action === "override") openOverrideModal(Number(btn.dataset.task));
     else if (action === "finish-machine") finishMachineStage(Number(btn.dataset.machine));
@@ -2163,13 +2724,15 @@
   document.getElementById("btn-export-orders").addEventListener("click", () => {
     exportCsv(
       "wash_n_dry_orders.csv",
-      ["Order No", "Customer", "Customer Order #", "Service", "Weight (kg)", "Loads", "Add-on (PHP)", "Total (PHP)", "Paid", "Rush", "Wash Time", "Dry Time", "Fold Time", "Created"],
+      ["Order No", "Customer", "Customer Order #", "Status", "Service", "Weight (kg)", "Loads", "Add-on (PHP)", "Total (PHP)", "Paid", "Rush", "Sort Time", "Wash Time", "Dry Time", "Fold Time", "Pack Time", "Created"],
       state.orders.map((o) => {
         const totals = getOrderStageTotals(o);
+        const st = getOrderStatusSummary(o);
         return [
           o.orderNumber,
           o.customerName,
           o.customerOrderSeq || 1,
+          st.label,
           o.title,
           o.totalKg,
           o.totalLoads,
@@ -2177,9 +2740,11 @@
           o.totalPrice,
           o.isPaid ? "Paid" : "Unpaid",
           o.isRush ? "Yes" : "No",
+          formatDuration(totals.SORT),
           formatDuration(totals.WASH),
           formatDuration(totals.DRY),
           formatDuration(totals.FOLD),
+          formatDuration(totals.PACK),
           formatDateTime(o.createdAt),
         ];
       })

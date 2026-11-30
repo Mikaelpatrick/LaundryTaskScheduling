@@ -1908,3 +1908,172 @@ body {
 .cloud-pill.is-offline .cloud-dot {
   background: var(--amber);
 }
+
+/* 7-Stage Pipeline, Sorting Station Modal, Category Pills & Inspection Alerts */
+.fixed-timers-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: #eaf4fa;
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: #0f3b57;
+}
+
+.modal-content.modal-sorting {
+  max-width: 860px;
+  width: min(95vw, 860px);
+  overflow-x: hidden;
+}
+
+.sorting-weight-bar {
+  background: #f4f9fc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+
+.sorting-loads-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.sort-load-card {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--indigo);
+  border-radius: 11px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sort-load-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.sort-load-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr 0.8fr;
+  gap: 10px;
+}
+
+.sort-notes-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.sort-load-card input,
+.sort-load-card select {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 0.84rem;
+  background: #ffffff;
+}
+
+.sort-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sort-photo-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sorting-footer-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* Garment Category Badges */
+.cat-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.cat-Whites { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+.cat-Colors { background: #fce7f3; color: #9d174d; }
+.cat-Darks { background: #1e293b; color: #f8fafc; }
+.cat-Delicates { background: #f3e8ff; color: #6b21a8; }
+.cat-Heavy { background: #ffedd5; color: #9a3412; }
+
+/* Stage Accents for Received, Sorting, Packing, Ready */
+.task-card.accent-received { border-top-color: var(--amber); }
+.task-card.accent-sorting { border-top-color: #6366f1; }
+.task-card.accent-packing { border-top-color: var(--teal); }
+.task-card.accent-ready { border-top-color: var(--emerald); }
+
+.pill-bg-sorting { background: #e0e7ff; color: #3730a3; }
+.pill-bg-packing { background: var(--teal-soft); color: #0f766e; }
+
+/* Pocket Items Found & Stain/Damage Alerts */
+.found-item-alert {
+  margin-top: 6px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.stain-note-box {
+  margin-top: 5px;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  color: #9f1239;
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.wallboard-columns.wallboard-5 {
+  grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+}
+
+@media (max-width: 700px) {
+  .sort-load-grid,
+  .sort-notes-grid {
+    grid-template-columns: 1fr;
+  }
+}
