@@ -1946,11 +1946,11 @@
       wallboardGrid.classList.add("wallboard-5");
 
       const stages = [
-        { status: "Sorting", title: "1. Sorting (3m)", pill: "pill-indigo" },
-        { status: "Washing", title: "2. Washing (50m)", pill: "pill-cyan" },
-        { status: "Drying", title: "3. Drying (40m)", pill: "pill-orange" },
-        { status: "Folding", title: "4. Folding (25m)", pill: "pill-teal" },
-        { status: "Packing", title: "5. Packing (5m)", pill: "pill-indigo" },
+        { status: "Sorting", title: "1. Sorting (3m)", pill: "pill-violet", colClass: "col-sorting" },
+        { status: "Washing", title: "2. Washing (50m)", pill: "pill-cyan", colClass: "col-washing" },
+        { status: "Drying", title: "3. Drying (40m)", pill: "pill-orange", colClass: "col-drying" },
+        { status: "Folding", title: "4. Folding (25m)", pill: "pill-indigo", colClass: "col-folding" },
+        { status: "Packing", title: "5. Packing (5m)", pill: "pill-emerald", colClass: "col-packing" },
       ];
 
       wallboardGrid.innerHTML = stages
@@ -1960,7 +1960,7 @@
             .sort((a, b) => compareItems(a, b, sortCfg.by, sortCfg.dir, (t) => STATUS_RANK[t.status] || 1));
 
           return `
-            <section class="wallboard-col">
+            <section class="wallboard-col ${st.colClass}">
               <div class="wallboard-col-header">
                 <h3>${st.title}</h3>
                 <span class="count-pill ${st.pill}">${items.length}</span>
