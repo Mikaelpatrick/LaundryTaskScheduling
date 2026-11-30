@@ -3,20 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wash 'N' Dry — Laundry Task Scheduling System</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>wash 'n dry — Laundry Task Scheduling System</title>
+  <link rel="icon" type="image/webp" href="logo.webp" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <!-- Wash 'N' Dry Logo Loading Screen -->
-  <div id="loading-screen" class="loading-screen" aria-label="Loading Wash 'N' Dry">
+  <div id="loading-screen" class="loading-screen" aria-label="Loading wash 'n dry">
     <div class="loader-card">
       <div class="loader-ring-wrap">
         <div class="loader-ring"></div>
         <div class="loader-logo-circle">
-          <img src="logo.png" alt="Wash 'N' Dry Logo" />
+          <img src="logo.webp" alt="wash 'n dry Logo" />
         </div>
       </div>
-      <div class="loader-title">WASH 'N' DRY</div>
+      <div class="loader-title">wash 'n dry</div>
       <div class="loader-sub">Preparing Laundry Scheduler...</div>
       <div class="loader-bar">
         <div class="loader-bar-fill"></div>
@@ -32,11 +33,11 @@
     <aside id="shop-sidebar" class="shop-sidebar" aria-label="Primary Navigation">
       <div class="sidebar-top">
         <div class="brand-header">
-          <div class="brand-logo" title="Wash 'N' Dry Laundry Services">
-            <img src="logo.png" alt="Wash 'N' Dry Logo" />
+          <div class="brand-logo" title="wash 'n dry Laundry Services">
+            <img src="logo.webp" alt="wash 'n dry Logo" />
           </div>
           <div class="brand-text">
-            <strong>Wash 'N' Dry</strong>
+            <strong>wash <span class="brand-green">'n</span> dry</strong>
             <span>Laundry Scheduler</span>
           </div>
           <button id="btn-close-sidebar" class="mobile-only sidebar-close-btn" type="button" aria-label="Close Menu">&times;</button>
@@ -629,6 +630,6 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
