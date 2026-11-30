@@ -25,133 +25,109 @@
   </div>
 
   <div class="app-shell">
-    <!-- Far-Left Vibrant Icon Rail -->
-    <aside class="icon-rail" aria-label="Primary Navigation">
-      <div class="rail-top">
-        <div class="brand-logo" title="Wash 'N' Dry Laundry Services">
-          <img src="logo.png" alt="Wash 'N' Dry Logo" />
+    <!-- Unified Laundry Shop Sidebar -->
+    <aside class="shop-sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-top">
+        <div class="brand-header">
+          <div class="brand-logo" title="Wash 'N' Dry Laundry Services">
+            <img src="logo.png" alt="Wash 'N' Dry Logo" />
+          </div>
+          <div class="brand-text">
+            <strong>Wash 'N' Dry</strong>
+            <span>Laundry Scheduler</span>
+          </div>
         </div>
 
-        <button id="btn-rail-add" class="rail-add-btn" type="button" title="Create New Task">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <button id="btn-rail-add" class="sidebar-cta-btn" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          <span class="rail-label">New Task</span>
+          <span>New Laundry Order</span>
         </button>
 
-        <nav class="rail-nav">
-          <button class="rail-btn active" data-view="board" type="button" title="Task Board">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <div class="nav-group-label">Shop Menu</div>
+        <nav class="sidebar-nav">
+          <button class="nav-item active" data-view="board" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="7" height="7" rx="1"></rect>
               <rect x="14" y="3" width="7" height="7" rx="1"></rect>
               <rect x="3" y="14" width="7" height="7" rx="1"></rect>
               <rect x="14" y="14" width="7" height="7" rx="1"></rect>
             </svg>
-            <span class="rail-label">Board</span>
+            <span>Task Board</span>
           </button>
-          <button class="rail-btn" data-view="employees" type="button" title="Employees (3 Staff)">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+
+          <button class="nav-item" data-view="orders" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <path d="M16 10a4 4 0 0 1-8 0"></path>
             </svg>
-            <span class="rail-label">Staff</span>
+            <span>Orders &amp; Receipts</span>
           </button>
-          <button class="rail-btn" data-view="machines" type="button" title="Machines (4 Washers, 4 Dryers)">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <button class="nav-item" data-view="machines" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="2" width="18" height="20" rx="2"></rect>
               <circle cx="12" cy="13" r="5"></circle>
               <line x1="7" y1="6" x2="7.01" y2="6"></line>
               <line x1="11" y1="6" x2="11.01" y2="6"></line>
             </svg>
-            <span class="rail-label">Machines</span>
+            <span>Machines (8)</span>
           </button>
-          <button class="rail-btn" data-view="queue" type="button" title="FCFS Queues (Employee, Washer, Dryer)">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <button class="nav-item" data-view="employees" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span>Staff &amp; Shifts (3)</span>
+          </button>
+
+          <button class="nav-item" data-view="queue" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
-            <span class="rail-label">Queues</span>
+            <span>Queues &amp; Batches</span>
           </button>
-          <button class="rail-btn" data-view="orders" type="button" title="Orders &amp; Receipts">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <path d="M16 10a4 4 0 0 1-8 0"></path>
-            </svg>
-            <span class="rail-label">Orders</span>
-          </button>
-          <button class="rail-btn" data-view="reports" type="button" title="Daily Summary &amp; Reports">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <button class="nav-item" data-view="reports" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="20" x2="18" y2="10"></line>
               <line x1="12" y1="20" x2="12" y2="4"></line>
               <line x1="6" y1="20" x2="6" y2="14"></line>
             </svg>
-            <span class="rail-label">Reports</span>
+            <span>Daily Reports</span>
           </button>
-          <button class="rail-btn" data-view="log" type="button" title="Activity Log">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+          <button class="nav-item" data-view="log" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
               <polyline points="14 2 14 8 20 8"></polyline>
               <line x1="16" y1="13" x2="8" y2="13"></line>
               <line x1="16" y1="17" x2="8" y2="17"></line>
             </svg>
-            <span class="rail-label">History</span>
+            <span>Activity History</span>
           </button>
         </nav>
       </div>
 
-      <div class="rail-bottom">
-        <button id="btn-reset" class="rail-btn" type="button" title="Reset System">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="sidebar-bottom">
+        <div class="nav-group-label">Active 10-Load Batch</div>
+        <div id="sidebar-batches" class="sidebar-batch-wrap"></div>
+
+        <button id="btn-reset" class="sidebar-reset-btn" type="button" title="Reset System Data">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"></polyline>
             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
           </svg>
-          <span class="rail-label">Reset</span>
+          <span>Reset System</span>
         </button>
       </div>
-    </aside>
-
-    <!-- Secondary Tinted Sidebar -->
-    <aside class="side-panel">
-      <div class="side-header">
-        <h2>Laundry Tasks</h2>
-      </div>
-
-      <ul class="filter-menu" id="sidebar-filters">
-        <li class="filter-item" data-filter="Pending">
-          <span>Pending</span>
-          <span class="count-pill pill-amber" id="count-pending">0</span>
-        </li>
-        <li class="filter-item active" data-filter="Washing">
-          <span>Washing</span>
-          <span class="count-pill pill-cyan" id="count-washing">0</span>
-        </li>
-        <li class="filter-item" data-filter="Drying">
-          <span>Drying</span>
-          <span class="count-pill pill-orange" id="count-drying">0</span>
-        </li>
-        <li class="filter-item" data-filter="Folding/Packing">
-          <span>Folding / Packing</span>
-          <span class="count-pill pill-teal" id="count-folding">0</span>
-        </li>
-        <li class="filter-item" data-filter="Completed">
-          <span>Completed</span>
-          <span class="count-pill pill-emerald" id="count-completed">0</span>
-        </li>
-      </ul>
-
-      <div class="side-divider"></div>
-
-      <div class="side-section-title">Staff Availability</div>
-      <div id="sidebar-employees" class="sidebar-employees"></div>
-
-      <div class="side-divider"></div>
-
-      <div class="side-section-title">Machines Status</div>
-      <div id="sidebar-machines" class="sidebar-machines"></div>
     </aside>
 
     <!-- Main Workspace -->
@@ -163,10 +139,15 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input id="search-input" type="text" placeholder="Search task, employee, or machine..." />
+          <input id="search-input" type="text" placeholder="Search order #, customer, load, staff, or machine..." />
         </div>
 
         <div class="topbar-right">
+          <div id="cloud-status-pill" class="cloud-pill is-connecting" title="Supabase Cloud Sync Status">
+            <span class="cloud-dot"></span>
+            <span id="cloud-status-text">Connecting Cloud...</span>
+          </div>
+
           <div class="threshold-pill" title="Supervisor alert wait threshold in seconds">
             <span>Wait Alert:</span>
             <input id="wait-threshold" type="number" min="5" max="3600" value="20" />
@@ -180,7 +161,7 @@
             </svg>
           </button>
 
-          <button id="btn-notif-bell" class="icon-circle-btn" type="button" title="View Activity Log">
+          <button id="btn-notif-bell" class="icon-circle-btn" type="button" title="View Activity History">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
@@ -195,6 +176,9 @@
         </div>
       </header>
 
+      <!-- Live Shop Floor Status Strip -->
+      <div id="floor-strip" class="floor-strip" aria-label="Live Shop Floor Status"></div>
+
       <!-- Supervisor Alert Banner -->
       <div id="supervisor-alert-banner" class="alert-banner hidden" role="alert">
         <div>
@@ -206,17 +190,63 @@
 
       <!-- View: Task Board -->
       <main id="view-board" class="main-content">
+        <!-- Horizontal Laundry Stage Stepper -->
+        <div class="pipeline-bar">
+          <div class="pipeline-steps" id="sidebar-filters" role="tablist" aria-label="Laundry Stages">
+            <button class="step-pill" data-filter="Pending" type="button">
+              <span class="step-name">Pending</span>
+              <span class="count-pill pill-amber" id="count-pending">0</span>
+            </button>
+            <span class="step-arrow">&rarr;</span>
+            <button class="step-pill active" data-filter="Washing" type="button">
+              <span class="step-name">1. Wash</span>
+              <span class="count-pill pill-cyan" id="count-washing">0</span>
+            </button>
+            <span class="step-arrow">&rarr;</span>
+            <button class="step-pill" data-filter="Drying" type="button">
+              <span class="step-name">2. Dry</span>
+              <span class="count-pill pill-orange" id="count-drying">0</span>
+            </button>
+            <span class="step-arrow">&rarr;</span>
+            <button class="step-pill" data-filter="Folding/Packing" type="button">
+              <span class="step-name">3. Folding</span>
+              <span class="count-pill pill-teal" id="count-folding">0</span>
+            </button>
+            <span class="step-arrow">&rarr;</span>
+            <button class="step-pill" data-filter="Completed" type="button">
+              <span class="step-name">Completed</span>
+              <span class="count-pill pill-emerald" id="count-completed">0</span>
+            </button>
+          </div>
+
+          <button id="btn-wallboard-toggle" class="btn btn-soft btn-small" type="button" title="Switch between Single Stage and 3-Column Shop Wallboard">
+            3-Column Wallboard
+          </button>
+        </div>
+
         <div class="content-header">
           <div>
             <h1 id="board-heading">Wash</h1>
             <p id="board-subtitle" class="subtitle">Assigned to Washer 1–4</p>
           </div>
-          <div class="content-controls">
+          <div class="content-controls sort-toolbar">
+            <label class="sort-label" for="board-sort-by">Sort:</label>
+            <select id="board-sort-by" class="sort-select">
+              <option value="priority">Priority (Default)</option>
+              <option value="date">Date Received</option>
+              <option value="customer">Customer Name</option>
+              <option value="status">Status</option>
+            </select>
+            <button id="board-sort-dir" class="btn btn-soft btn-small" type="button" title="Toggle Ascending / Descending">↑ Asc (1→5)</button>
             <button id="btn-open-create" class="btn btn-gradient" type="button">+ New Laundry Task</button>
           </div>
         </div>
 
+        <!-- Single-Stage Grid -->
         <div id="tasks-grid" class="tasks-grid"></div>
+
+        <!-- 3-Column Shop Wallboard (Wash | Dry | Folding Side-by-Side) -->
+        <div id="wallboard-grid" class="wallboard-columns hidden"></div>
       </main>
 
       <!-- View: Employees (3 Staff) -->
@@ -235,7 +265,7 @@
         <div class="content-header">
           <div>
             <h1>Machines (4 Washers, 4 Dryers)</h1>
-            <p class="subtitle">Automatic machine matching, utilization tracking, and breakdown recovery</p>
+            <p class="subtitle">Automatic machine matching, live stage timers, utilization tracking, and breakdown recovery</p>
           </div>
         </div>
 
@@ -250,11 +280,23 @@
       <main id="view-queue" class="main-content hidden">
         <div class="content-header">
           <div>
-            <h1>First-Come-First-Served Queues</h1>
-            <p class="subtitle">Separate queues for Washers, Dryers, and Employees</p>
+            <h1>Queues &amp; 10-Load Batches</h1>
+            <p class="subtitle">Automatic FCFS priority by date/time received, Rush override, and 10-load batch slots</p>
           </div>
-          <span id="queue-count" class="count-pill pill-amber">0 Waiting</span>
+          <div class="sort-toolbar">
+            <label class="sort-label" for="queue-sort-by">Sort View:</label>
+            <select id="queue-sort-by" class="sort-select">
+              <option value="priority">Priority (Default)</option>
+              <option value="date">Date Received</option>
+              <option value="customer">Customer Name</option>
+              <option value="status">Stage / Status</option>
+            </select>
+            <button id="queue-sort-dir" class="btn btn-soft btn-small" type="button">↑ Asc (1→5)</button>
+            <span id="queue-count" class="count-pill pill-amber">0 Waiting</span>
+          </div>
         </div>
+
+        <div id="batches-strip" class="batches-strip"></div>
 
         <div class="queues-columns">
           <section class="queue-column">
@@ -288,9 +330,20 @@
         <div class="content-header">
           <div>
             <h1>Orders &amp; Receipts</h1>
-            <p class="subtitle">Grouped customer orders, payment status (Paid / Unpaid), and printable claim stubs</p>
+            <p class="subtitle">Customer orders in ascending sequence (1 → 5), Rush upgrades, step durations, and claim stubs</p>
           </div>
-          <button id="btn-export-orders" class="btn btn-soft" type="button">Export Orders CSV</button>
+          <div class="sort-toolbar">
+            <label class="sort-label" for="orders-sort-by">Sort:</label>
+            <select id="orders-sort-by" class="sort-select">
+              <option value="priority">Priority (Default)</option>
+              <option value="date">Date Received</option>
+              <option value="customer">Customer Name</option>
+              <option value="status">Status</option>
+            </select>
+            <button id="orders-sort-dir" class="btn btn-soft btn-small" type="button">↑ Asc (1→5)</button>
+            <button id="btn-group-customer" class="btn btn-soft btn-small" type="button">Group by Customer</button>
+            <button id="btn-export-orders" class="btn btn-soft btn-small" type="button">Export Orders CSV</button>
+          </div>
         </div>
         <div id="orders-grid" class="tasks-grid"></div>
       </main>
@@ -315,8 +368,8 @@
       <main id="view-log" class="main-content hidden">
         <div class="content-header">
           <div>
-            <h1>Activity Log</h1>
-            <p class="subtitle">Tracks every employee and machine handoff with start and finish times</p>
+            <h1>Activity History</h1>
+            <p class="subtitle">Tracks every employee and machine handoff with start time, finish time, and step duration</p>
           </div>
           <span id="log-count" class="count-pill pill-indigo">0 Entries</span>
         </div>
@@ -331,6 +384,7 @@
                 <th>Machine</th>
                 <th>Start Time</th>
                 <th>Finish Time</th>
+                <th>Duration</th>
                 <th>Notes</th>
               </tr>
             </thead>
@@ -341,66 +395,124 @@
     </div>
   </div>
 
-  <!-- Create Task Modal -->
+  <!-- 2-Column POS-Style Create Task Modal -->
   <div id="create-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="create-modal-title">
-    <div class="modal-content">
+    <div class="modal-content modal-pos">
       <div class="modal-header">
-        <h3 id="create-modal-title">Create New Laundry Task</h3>
+        <div>
+          <h3 id="create-modal-title">New Laundry Order Intake</h3>
+          <p class="modal-subtitle">Enter customer &amp; load details — auto-assignment runs once saved.</p>
+        </div>
         <button id="btn-close-create" class="close-x" type="button" aria-label="Close">&times;</button>
       </div>
-      <p class="modal-subtitle">Auto-assignment runs only after task details are fully saved.</p>
-      <form id="task-form" class="task-form">
-        <div class="form-row-2">
+
+      <form id="task-form" class="pos-grid">
+        <!-- Left Column: Intake Inputs -->
+        <div class="pos-form-col">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="order-number">Order Number (Auto)</label>
+              <input id="order-number" type="text" readonly />
+            </div>
+            <div class="form-group">
+              <label for="customer-name">Customer Name</label>
+              <input id="customer-name" type="text" placeholder="e.g., Juan Dela Cruz" required />
+            </div>
+          </div>
+
           <div class="form-group">
-            <label for="order-number">Order Number (Auto)</label>
-            <input id="order-number" type="text" readonly />
+            <label for="task-title">Service / Load Type</label>
+            <input id="task-title" type="text" placeholder="e.g., Wash, Dry &amp; Fold - Whites" required />
           </div>
+
           <div class="form-group">
-            <label for="customer-name">Customer Name</label>
-            <input id="customer-name" type="text" placeholder="e.g., Juan Dela Cruz" required />
+            <label for="task-details">Special Instructions</label>
+            <textarea id="task-details" rows="2" placeholder="e.g., Cold wash, separate delicates, fold neatly" required></textarea>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="task-kg">Total Weight (kg) — Max 6 kg/load</label>
+              <input id="task-kg" type="number" min="1" max="100" step="0.5" value="6" required />
+            </div>
+            <div class="form-group">
+              <label for="created-by">Received By</label>
+              <select id="created-by">
+                <option value="1">Employee 1</option>
+                <option value="2">Employee 2</option>
+                <option value="3">Employee 3</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="addon-fee">Add-on Fee (₱)</label>
+              <input id="addon-fee" type="number" min="0" step="1" value="0" placeholder="e.g., 20 for extra fabcon" />
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+              <label class="checkbox-label">
+                <input id="is-rush" type="checkbox" />
+                <span>Priority / Rush (+₱150 Fixed)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="target-wash-sec">Wash Timer (Fixed)</label>
+              <input id="target-wash-sec" type="text" value="50 min" readonly />
+            </div>
+            <div class="form-group">
+              <label for="target-dry-sec">Dry Timer (Fixed)</label>
+              <input id="target-dry-sec" type="text" value="40 min" readonly />
+            </div>
+            <div class="form-group">
+              <label for="target-fold-sec">Folding Timer (Fixed)</label>
+              <input id="target-fold-sec" type="text" value="30 min" readonly />
+            </div>
           </div>
         </div>
-        <div class="form-group">
-          <label for="task-title">Task Title / Load Type</label>
-          <input id="task-title" type="text" placeholder="e.g., Wash &amp; Dry - Whites" required />
-        </div>
-        <div class="form-group">
-          <label for="task-details">Task Details / Instructions</label>
-          <textarea id="task-details" rows="2" placeholder="e.g., Cold wash, gentle wash, fold neatly" required></textarea>
-        </div>
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="task-kg">Weight (kg) — Max 6 kg/load</label>
-            <input id="task-kg" type="number" min="1" max="100" step="0.5" value="6" required />
+
+        <!-- Right Column: Live POS Ticket Preview -->
+        <div class="pos-preview-col">
+          <div class="pos-ticket">
+            <div class="pos-ticket-top">
+              <strong>LIVE ORDER PREVIEW</strong>
+              <span id="preview-order-no" class="batch-badge">ORD-1001</span>
+            </div>
+            <div class="pos-ticket-rows">
+              <div class="pos-row">
+                <span>Customer</span>
+                <strong id="preview-customer">—</strong>
+              </div>
+              <div class="pos-row">
+                <span>Loads Split (≤6 kg)</span>
+                <strong id="summary-loads">1 load (6 kg)</strong>
+              </div>
+              <div class="pos-row">
+                <span>10-Load Batch Slot</span>
+                <strong id="preview-batch">Batch #1</strong>
+              </div>
+              <div class="pos-row">
+                <span>Base Rate (₱33/kg)</span>
+                <span id="preview-base">₱198.00</span>
+              </div>
+              <div class="pos-row">
+                <span>Add-on / Rush Fee</span>
+                <span id="preview-addon">₱0.00</span>
+              </div>
+            </div>
+            <div class="pos-total-box">
+              <span>TOTAL AMOUNT</span>
+              <strong id="summary-price">₱198.00</strong>
+            </div>
           </div>
-          <div class="form-group">
-            <label for="created-by">Entered By</label>
-            <select id="created-by">
-              <option value="1">Employee 1</option>
-              <option value="2">Employee 2</option>
-              <option value="3">Employee 3</option>
-            </select>
+
+          <div class="pos-actions">
+            <button type="submit" class="btn btn-gradient btn-full btn-large">Save Order &amp; Auto-Assign</button>
+            <button id="btn-cancel-create" class="btn btn-soft btn-full" type="button">Cancel</button>
           </div>
-        </div>
-        <div class="form-row-2">
-          <div class="form-group">
-            <label for="addon-fee">Add-on Fee (₱) — Optional</label>
-            <input id="addon-fee" type="number" min="0" step="1" value="0" placeholder="e.g., 20 for extra fabcon" />
-          </div>
-          <div class="form-group" style="justify-content:flex-end;">
-            <label class="checkbox-label">
-              <input id="is-rush" type="checkbox" />
-              <span>Priority / Rush Order (Front of Queue)</span>
-            </label>
-          </div>
-        </div>
-        <div id="order-summary" class="order-summary-box">
-          <div><strong>Loads:</strong> <span id="summary-loads">1 load (6 kg)</span></div>
-          <div><strong>Total Price (₱33/kg):</strong> <span id="summary-price">₱198.00</span></div>
-        </div>
-        <div class="modal-actions">
-          <button id="btn-cancel-create" class="btn btn-soft" type="button">Cancel</button>
-          <button type="submit" class="btn btn-gradient">Save Task &amp; Auto-Assign</button>
         </div>
       </form>
     </div>
@@ -455,6 +567,7 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>
 </html>
