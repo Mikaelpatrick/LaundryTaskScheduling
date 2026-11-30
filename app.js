@@ -1957,9 +1957,32 @@
     renderActivityLog();
   }
 
+  // Mobile Drawer Controls
+  const shopSidebar = document.getElementById("shop-sidebar");
+  const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+  const btnMobileMenu = document.getElementById("btn-mobile-menu");
+  const btnCloseSidebar = document.getElementById("btn-close-sidebar");
+
+  function openMobileDrawer() {
+    if (shopSidebar) shopSidebar.classList.add("is-open");
+    if (sidebarBackdrop) sidebarBackdrop.classList.remove("hidden");
+  }
+
+  function closeMobileDrawer() {
+    if (shopSidebar) shopSidebar.classList.remove("is-open");
+    if (sidebarBackdrop) sidebarBackdrop.classList.add("hidden");
+  }
+
+  if (btnMobileMenu) btnMobileMenu.addEventListener("click", openMobileDrawer);
+  if (btnCloseSidebar) btnCloseSidebar.addEventListener("click", closeMobileDrawer);
+  if (sidebarBackdrop) sidebarBackdrop.addEventListener("click", closeMobileDrawer);
+
   // Event Listeners
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
-    btn.addEventListener("click", () => switchView(btn.dataset.view));
+    btn.addEventListener("click", () => {
+      switchView(btn.dataset.view);
+      closeMobileDrawer();
+    });
   });
 
   floorStrip.addEventListener("click", (e) => {
@@ -2062,6 +2085,7 @@
   });
 
   function openCreateModal() {
+    closeMobileDrawer();
     orderNumberInput.value = `ORD-${state.nextOrderNum}`;
     updateOrderSummary();
     createModal.classList.remove("hidden");

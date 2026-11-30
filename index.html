@@ -25,8 +25,11 @@
   </div>
 
   <div class="app-shell">
+    <!-- Mobile Drawer Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
     <!-- Unified Laundry Shop Sidebar -->
-    <aside class="shop-sidebar" aria-label="Primary Navigation">
+    <aside id="shop-sidebar" class="shop-sidebar" aria-label="Primary Navigation">
       <div class="sidebar-top">
         <div class="brand-header">
           <div class="brand-logo" title="Wash 'N' Dry Laundry Services">
@@ -36,6 +39,7 @@
             <strong>Wash 'N' Dry</strong>
             <span>Laundry Scheduler</span>
           </div>
+          <button id="btn-close-sidebar" class="mobile-only sidebar-close-btn" type="button" aria-label="Close Menu">&times;</button>
         </div>
 
         <button id="btn-rail-add" class="sidebar-cta-btn" type="button">
@@ -134,12 +138,22 @@
     <div class="workspace">
       <!-- Top Search & Notification Bar -->
       <header class="topbar">
-        <div class="search-box">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <input id="search-input" type="text" placeholder="Search order #, customer, load, staff, or machine..." />
+        <div class="topbar-search-row">
+          <button id="btn-mobile-menu" class="mobile-only mobile-menu-btn" type="button" aria-label="Open Menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+
+          <div class="search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="search-input" type="text" placeholder="Search order #, customer, load, staff, or machine..." />
+          </div>
         </div>
 
         <div class="topbar-right">
